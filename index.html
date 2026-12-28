@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CamGuard - Security Camera</title>
+  <title>CamGuard</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <style>
     :root {
@@ -29,13 +29,16 @@
     .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
     .panel.active { display: block; }
 
+    .auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .auth-grid input {
+      padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.95rem;
+    }
+
     .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); flex: 0 0 auto; }
     .dot.live { background: var(--success); }
     .dot.err { background: var(--danger); }
-
-    .id-box { background: var(--bg); border: 1px dashed var(--border); padding: 12px; border-radius: 10px; text-align: center; margin-bottom: 12px; }
-    .id-value { font-size: 1.6rem; font-weight: 700; letter-spacing: 4px; color: var(--primary); margin-top: 4px; user-select: all; }
 
     .video-wrap {
       position: relative; width: 100%; background: #000; border-radius: 10px;
@@ -46,12 +49,8 @@
       width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; margin: 0;
     }
     video {
-      position: absolute;
-      max-width: none;
-      max-height: none;
-      object-fit: contain;
-      transform-origin: center center;
-      transition: transform 0.2s ease;
+      position: absolute; max-width: none; max-height: none;
+      object-fit: contain; transform-origin: center center; transition: transform 0.2s ease;
     }
 
     .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -63,16 +62,6 @@
     button.ctrl.on { background: var(--primary); border-color: var(--primary); }
     button.ctrl.danger { background: rgba(239, 68, 68, 0.22); border-color: var(--danger); color: #fca5a5; }
     button.ctrl.danger.on { background: var(--danger); color: #fff; }
-
-    .connect-row { display: flex; gap: 8px; margin-bottom: 12px; }
-    .connect-row input {
-      flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 1rem; text-transform: uppercase; letter-spacing: 2px;
-    }
-    .connect-row button {
-      padding: 10px 18px; border-radius: 8px; border: none; background: var(--primary);
-      color: #fff; font-weight: 700; cursor: pointer; touch-action: manipulation;
-    }
 
     .clips { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
     .clips h3 { font-size: 0.9rem; margin-bottom: 8px; color: var(--muted); }
@@ -92,55 +81,60 @@
 <body>
   <div class="container">
     <header>
-      <h1>CamGuard Demo</h1>
-      <p>True orientation fullscreen (no crop/zoom) • Auto-fit rotation</p>
+      <h1>CamGuard</h1>
+      <p>Fixed Username &amp; Password login • No-crop orientation fit</p>
     </header>
 
     <div class="mode-switch">
-      <button type="button" id="btnModeCam" class="mode-btn active" onclick="setMode('cam')">📷 Camera Mode (Old Phone)</button>
-      <button type="button" id="btnModeView" class="mode-btn" onclick="setMode('view')">🖥️ Viewer Mode (Phone / PC)</button>
+      <button type="button" id="btnModeCam" class="mode-btn active" onclick="setMode('cam')">Camera Mode</button>
+      <button type="button" id="btnModeView" class="mode-btn" onclick="setMode('view')">Viewer Mode</button>
     </div>
 
+    <!-- CAMERA MODE -->
     <div id="panelCam" class="panel active">
-      <div class="status"><span id="camDot" class="dot"></span><span id="camStatus">Click "Start Camera" to begin</span></div>
-      <div class="id-box">
-        <div style="font-size:0.78rem;color:var(--muted);">Camera 6-Digit ID</div>
-        <div id="camId" class="id-value">------</div>
+      <div class="auth-grid">
+        <input id="camUser" type="text" placeholder="Username" autocomplete="username" />
+        <input id="camPass" type="password" placeholder="Password" autocomplete="current-password" />
       </div>
+      <div class="status"><span id="camDot" class="dot"></span><span id="camStatus">Enter Username &amp; Password, then Start</span></div>
       <div class="video-wrap">
         <video id="camVideo" autoplay playsinline muted></video>
       </div>
       <div class="controls">
-        <button type="button" id="btnStartCam" class="ctrl on" onclick="startCameraAndPeer()">▶ Start Camera</button>
-        <button type="button" id="btnCamFlip" class="ctrl" onclick="handleCamCommand('flip')">🔄 Flip Cam</button>
-        <button type="button" id="btnCamFlash" class="ctrl" onclick="handleCamCommand('flash')">🔦 Flash</button>
-        <button type="button" id="btnCamPower" class="ctrl" onclick="handleCamCommand('power')">🔋 Power Save</button>
-        <button type="button" id="btnCamBlack" class="ctrl" onclick="openBlackout()">🌙 Black Screen</button>
-        <button type="button" id="btnCamSiren" class="ctrl danger" onclick="toggleCamSiren(this)">🚨 Test Siren</button>
+        <button type="button" id="btnStartCam" class="ctrl on" onclick="startCameraMode()">Start</button>
+        <button type="button" id="btnCamFlip" class="ctrl" onclick="handleCamCommand('flip')">Flip Cam</button>
+        <button type="button" id="btnCamFlash" class="ctrl" onclick="handleCamCommand('flash')">Flash</button>
+        <button type="button" id="btnCamPower" class="ctrl" onclick="handleCamCommand('power')">Power Save</button>
+        <button type="button" id="btnCamBlack" class="ctrl" onclick="openBlackout()">Black Screen</button>
+        <button type="button" id="btnCamSiren" class="ctrl danger" onclick="toggleCamSiren(this)">Siren</button>
       </div>
     </div>
 
+    <!-- VIEWER MODE -->
     <div id="panelView" class="panel">
-      <div class="status"><span id="viewDot" class="dot"></span><span id="viewStatus">Enter Camera ID and click Connect</span></div>
-      <div class="connect-row">
-        <input id="inputCamId" type="text" maxlength="6" placeholder="6-DIGIT ID" />
-        <button type="button" id="btnConnect" onclick="connectViewer()">Connect</button>
+      <div class="auth-grid">
+        <input id="viewUser" type="text" placeholder="Username" autocomplete="username" />
+        <input id="viewPass" type="password" placeholder="Password" autocomplete="current-password" />
       </div>
-      <div id="viewerWrap" class="video-wrap">
+      <div class="status"><span id="viewDot" class="dot"></span><span id="viewStatus">Enter same Username &amp; Password to Connect</span></div>
+      <div class="controls" style="grid-template-columns: 1fr;">
+        <button type="button" class="ctrl on" onclick="connectViewerMode()">Connect</button>
+      </div>
+      <div id="viewWrap" class="video-wrap">
         <video id="remoteVideo" autoplay playsinline controls></video>
       </div>
       <div class="controls">
-        <button type="button" id="btnViewTalk" class="ctrl" onclick="toggleTalk(this)">🎤 Talk (Mic)</button>
-        <button type="button" id="btnViewFlip" class="ctrl" onclick="sendCmd('flip')">🔄 Flip Cam</button>
-        <button type="button" id="btnViewRotate" class="ctrl" onclick="rotateViewer()">↻ Rotate 90°</button>
-        <button type="button" id="btnViewFull" class="ctrl" onclick="toggleFullscreen()">⛶ Fullscreen</button>
-        <button type="button" id="btnViewFlash" class="ctrl" onclick="sendCmd('flash')">🔦 Flash</button>
-        <button type="button" id="btnViewPower" class="ctrl" onclick="sendCmd('power')">🔋 Power Save</button>
-        <button type="button" id="btnViewRec" class="ctrl danger" onclick="toggleRecord(this)">⏺ Record Clip</button>
-        <button type="button" id="btnViewSiren" class="ctrl danger" onclick="sendCmd('siren')">🚨 Siren</button>
+        <button type="button" id="btnViewTalk" class="ctrl" onclick="toggleTalk(this)">Talk</button>
+        <button type="button" id="btnViewFlip" class="ctrl" onclick="sendCmd('flip')">Flip Cam</button>
+        <button type="button" id="btnViewRotate" class="ctrl" onclick="rotateViewer()">Rotate 90°</button>
+        <button type="button" id="btnViewFull" class="ctrl" onclick="toggleFullscreen()">Fullscreen</button>
+        <button type="button" id="btnViewFlash" class="ctrl" onclick="sendCmd('flash')">Flash</button>
+        <button type="button" id="btnViewPower" class="ctrl" onclick="sendCmd('power')">Power Save</button>
+        <button type="button" id="btnViewRec" class="ctrl danger" onclick="toggleRecord(this)">Record</button>
+        <button type="button" id="btnViewSiren" class="ctrl danger" onclick="sendCmd('siren')">Siren</button>
       </div>
       <div class="clips">
-        <h3>Recorded Clips (Saved in Browser)</h3>
+        <h3>Recorded Clips</h3>
         <div id="clipList"><span style="font-size:0.8rem;color:var(--muted);">No clips recorded yet.</span></div>
       </div>
     </div>
@@ -149,6 +143,30 @@
   <div id="blackout" onclick="handleBlackoutTap()">Double-tap anywhere to wake screen</div>
 
   <script>
+    const savedUser = localStorage.getItem('cg_user') || '';
+    const savedPass = localStorage.getItem('cg_pass') || '';
+    document.getElementById('camUser').value = savedUser;
+    document.getElementById('viewUser').value = savedUser;
+    document.getElementById('camPass').value = savedPass;
+    document.getElementById('viewPass').value = savedPass;
+
+    function syncCreds(u, p) {
+      localStorage.setItem('cg_user', u);
+      localStorage.setItem('cg_pass', p);
+      document.getElementById('camUser').value = u;
+      document.getElementById('viewUser').value = u;
+      document.getElementById('camPass').value = p;
+      document.getElementById('viewPass').value = p;
+    }
+
+    async function deriveChannelId(user, pass) {
+      const raw = 'CG-FIXED-V1:' + user.trim().toLowerCase() + ':' + pass;
+      const buf = new TextEncoder().encode(raw);
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      const hex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return 'cg-' + hex.slice(0, 24);
+    }
+
     function setMode(mode) {
       const isCam = mode === 'cam';
       document.getElementById('btnModeCam').classList.toggle('active', isCam);
@@ -156,13 +174,6 @@
       document.getElementById('panelCam').classList.toggle('active', isCam);
       document.getElementById('panelView').classList.toggle('active', !isCam);
       setTimeout(layoutVideo, 100);
-    }
-
-    function makeId() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let id = '';
-      for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
-      return id;
     }
 
     let sirenCtx = null, sirenOsc = null, sirenGain = null, sirenInterval = null;
@@ -215,49 +226,57 @@
         });
         document.getElementById('camVideo').srcObject = camStream;
         camDot.className = 'dot live';
-        camStatus.textContent = powerSaveOn ? 'Camera Active (Power Save)' : 'Camera Active (HD)';
+        camStatus.textContent = powerSaveOn ? 'Active (Power Save)' : 'Active (HD)';
       } catch (err) {
         camDot.className = 'dot err';
         camStatus.textContent = 'Camera error: ' + err.message;
       }
     }
 
-    async function startCameraAndPeer() {
+    async function startCameraMode() {
+      const u = document.getElementById('camUser').value.trim();
+      const p = document.getElementById('camPass').value;
       const camStatus = document.getElementById('camStatus');
       const camDot = document.getElementById('camDot');
-      await startCameraStream();
-      if (typeof Peer === 'undefined') {
-        camStatus.textContent = 'PeerJS still loading / No internet.';
+      if (!u || !p) {
+        camStatus.textContent = 'Username and Password required.';
         camDot.className = 'dot err';
         return;
       }
-      if (!camPeer) {
-        const id = makeId();
-        document.getElementById('camId').textContent = id;
-        camPeer = new Peer('CAMGUARD-' + id);
-        camPeer.on('open', () => {
-          camStatus.textContent = 'Ready! Waiting for Viewer...';
-          camDot.className = 'dot live';
-        });
-        camPeer.on('connection', conn => {
-          camConn = conn;
-          camStatus.textContent = 'Viewer connected!';
-          conn.on('data', handleCamCommand);
-          if (camStream) camPeer.call(conn.peer, camStream);
-        });
-        camPeer.on('call', call => {
-          call.answer();
-          call.on('stream', audioStream => {
-            const audio = new Audio();
-            audio.srcObject = audioStream;
-            audio.play().catch(() => {});
-          });
-        });
-        camPeer.on('error', e => {
-          camStatus.textContent = 'Peer error: ' + e.type;
-          camDot.className = 'dot err';
-        });
+      syncCreds(u, p);
+      await startCameraStream();
+      if (typeof Peer === 'undefined') {
+        camStatus.textContent = 'PeerJS loading / No internet.';
+        camDot.className = 'dot err';
+        return;
       }
+      const channelId = await deriveChannelId(u, p);
+      if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
+      camPeer = new Peer(channelId);
+      camPeer.on('open', () => {
+        camStatus.textContent = 'Online as "' + u + '". Waiting for Viewer Mode...';
+        camDot.className = 'dot live';
+      });
+      camPeer.on('connection', conn => {
+        camConn = conn;
+        camStatus.textContent = 'Viewer Mode connected!';
+        conn.on('data', handleCamCommand);
+        if (camStream) camPeer.call(conn.peer, camStream);
+      });
+      camPeer.on('call', call => {
+        call.answer();
+        call.on('stream', audioStream => {
+          const audio = new Audio();
+          audio.srcObject = audioStream;
+          audio.play().catch(() => {});
+        });
+      });
+      camPeer.on('error', e => {
+        camStatus.textContent = e.type === 'unavailable-id'
+          ? 'Already active on another device.'
+          : 'Error: ' + e.type;
+        camDot.className = 'dot err';
+      });
     }
 
     async function handleCamCommand(cmd) {
@@ -291,9 +310,8 @@
     let viewPeer = null, viewConn = null, remoteStream = null;
     let rotation = 0, talkStream = null, mediaRec = null, recChunks = [];
 
-    // True fit without zoom/crop: swaps width/height on 90/270 deg rotation
     function layoutVideo() {
-      const wrap = document.getElementById('viewerWrap');
+      const wrap = document.getElementById('viewWrap');
       const vid = document.getElementById('remoteVideo');
       if (!wrap || !vid) return;
       const boxW = wrap.clientWidth;
@@ -312,14 +330,8 @@
         targetW = boxW;
         targetH = boxW / effRatio;
       }
-
-      if (isSideways) {
-        vid.style.width = targetH + 'px';
-        vid.style.height = targetW + 'px';
-      } else {
-        vid.style.width = targetW + 'px';
-        vid.style.height = targetH + 'px';
-      }
+      vid.style.width = targetW + 'px';
+      vid.style.height = targetH + 'px';
       vid.style.transform = 'rotate(' + rotation + 'deg)';
     }
 
@@ -332,46 +344,50 @@
       setTimeout(layoutVideo, 250);
     });
 
-    function connectViewer() {
+    async function connectViewerMode() {
+      const u = document.getElementById('viewUser').value.trim();
+      const p = document.getElementById('viewPass').value;
       const viewStatus = document.getElementById('viewStatus');
       const viewDot = document.getElementById('viewDot');
-      const targetId = document.getElementById('inputCamId').value.trim().toUpperCase();
-      if (targetId.length !== 6) {
-        viewStatus.textContent = 'Enter a valid 6-digit Camera ID.';
-        return;
-      }
-      if (typeof Peer === 'undefined') {
-        viewStatus.textContent = 'PeerJS still loading / No internet.';
+      if (!u || !p) {
+        viewStatus.textContent = 'Username and Password required.';
         viewDot.className = 'dot err';
         return;
       }
-      if (!viewPeer) {
-        viewPeer = new Peer();
-        viewPeer.on('call', call => {
-          call.answer();
-          call.on('stream', stream => {
-            remoteStream = stream;
-            const vid = document.getElementById('remoteVideo');
-            vid.srcObject = stream;
-            vid.onloadedmetadata = layoutVideo;
-            viewDot.className = 'dot live';
-            viewStatus.textContent = 'Live stream connected!';
-            layoutVideo();
-          });
-        });
-        viewPeer.on('error', e => {
-          viewStatus.textContent = 'Peer error: ' + e.type;
-          viewDot.className = 'dot err';
-        });
+      syncCreds(u, p);
+      if (typeof Peer === 'undefined') {
+        viewStatus.textContent = 'PeerJS loading / No internet.';
+        viewDot.className = 'dot err';
+        return;
       }
-      viewStatus.textContent = 'Connecting to ' + targetId + '...';
-      const openConn = () => {
-        viewConn = viewPeer.connect('CAMGUARD-' + targetId);
+      const targetId = await deriveChannelId(u, p);
+      if (viewPeer) { try { viewPeer.destroy(); } catch (_) {} viewPeer = null; }
+      viewPeer = new Peer();
+      viewStatus.textContent = 'Connecting to "' + u + '"...';
+
+      viewPeer.on('open', () => {
+        viewConn = viewPeer.connect(targetId);
         viewConn.on('open', () => { viewStatus.textContent = 'Connected! Waiting for video...'; });
-        viewConn.on('error', () => { viewStatus.textContent = 'Failed to connect.'; viewDot.className = 'dot err'; });
-      };
-      if (viewPeer.open) openConn();
-      else viewPeer.once('open', openConn);
+        viewConn.on('error', () => { viewStatus.textContent = 'Connection failed.'; viewDot.className = 'dot err'; });
+      });
+
+      viewPeer.on('call', call => {
+        call.answer();
+        call.on('stream', stream => {
+          remoteStream = stream;
+          const vid = document.getElementById('remoteVideo');
+          vid.srcObject = stream;
+          vid.onloadedmetadata = layoutVideo;
+          viewDot.className = 'dot live';
+          viewStatus.textContent = 'Live stream connected!';
+          layoutVideo();
+        });
+      });
+
+      viewPeer.on('error', e => {
+        viewStatus.textContent = 'Error: ' + e.type;
+        viewDot.className = 'dot err';
+      });
     }
 
     function sendCmd(cmd) { if (viewConn && viewConn.open) viewConn.send(cmd); }
@@ -382,7 +398,7 @@
     }
 
     async function toggleFullscreen() {
-      const wrap = document.getElementById('viewerWrap');
+      const wrap = document.getElementById('viewWrap');
       try {
         if (!document.fullscreenElement) {
           await (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
@@ -396,52 +412,4 @@
       setTimeout(layoutVideo, 250);
     }
 
-    async function toggleTalk(btn) {
-      const viewStatus = document.getElementById('viewStatus');
-      if (!viewConn || !viewConn.open) { viewStatus.textContent = 'Connect to Camera first.'; return; }
-      if (talkStream) {
-        talkStream.getTracks().forEach(t => t.stop());
-        talkStream = null;
-        btn.classList.remove('on');
-        btn.textContent = '🎤 Talk (Mic)';
-        return;
-      }
-      try {
-        talkStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        viewPeer.call(viewConn.peer, talkStream);
-        btn.classList.add('on');
-        btn.textContent = '🛑 Stop Talk';
-      } catch (_) {
-        viewStatus.textContent = 'Mic not found on this device.';
-      }
-    }
-
-    function toggleRecord(btn) {
-      const viewStatus = document.getElementById('viewStatus');
-      if (!remoteStream) { viewStatus.textContent = 'No live video stream to record.'; return; }
-      if (mediaRec && mediaRec.state === 'recording') {
-        mediaRec.stop();
-        btn.classList.remove('on');
-        btn.textContent = '⏺ Record Clip';
-        return;
-      }
-      recChunks = [];
-      mediaRec = new MediaRecorder(remoteStream);
-      mediaRec.ondataavailable = ev => { if (ev.data.size) recChunks.push(ev.data); };
-      mediaRec.onstop = () => {
-        const blob = new Blob(recChunks, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const clipList = document.getElementById('clipList');
-        if (clipList.querySelector('span')) clipList.innerHTML = '';
-        const item = document.createElement('div');
-        item.className = 'clip-item';
-        item.innerHTML = '<span>Clip - ' + new Date().toLocaleTimeString() + '</span><a href="' + url + '" download="camguard-' + Date.now() + '.webm">Download</a>';
-        clipList.prepend(item);
-      };
-      mediaRec.start();
-      btn.classList.add('on');
-      btn.textContent = '⏹ Stop Rec';
-    }
-  </script>
-</body>
-</html>
+    async function toggleTalk(btn
