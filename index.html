@@ -13,7 +13,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; display: flex; flex-direction: column; align-items: center; }
-    .container { width: 100%; max-width: 720px; position: relative; z-index: 1; }
+    .container { width: 100%; max-width: 720px; }
     header { text-align: center; margin-bottom: 16px; }
     header h1 { font-size: 1.45rem; margin-bottom: 4px; }
     header p { font-size: 0.82rem; color: var(--muted); }
@@ -45,7 +45,14 @@
     .video-wrap:fullscreen, .video-wrap:-webkit-full-screen {
       width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; margin: 0;
     }
-    video { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; transition: transform 0.2s ease; }
+    video {
+      position: absolute;
+      max-width: none;
+      max-height: none;
+      object-fit: contain;
+      transform-origin: center center;
+      transition: transform 0.2s ease;
+    }
 
     .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
     button.ctrl {
@@ -86,7 +93,7 @@
   <div class="container">
     <header>
       <h1>CamGuard Demo</h1>
-      <p>Instant mode switch • Fullscreen 90° rotation fix</p>
+      <p>True orientation fullscreen (no crop/zoom) • Auto-fit rotation</p>
     </header>
 
     <div class="mode-switch">
@@ -148,7 +155,7 @@
       document.getElementById('btnModeView').classList.toggle('active', !isCam);
       document.getElementById('panelCam').classList.toggle('active', isCam);
       document.getElementById('panelView').classList.toggle('active', !isCam);
-      setTimeout(applyVideoTransform, 100);
+      setTimeout(layoutVideo, 100);
     }
 
     function makeId() {
@@ -187,12 +194,8 @@
       }
       return running;
     }
+    function toggleCamSiren(btn) { btn.classList.toggle('on', toggleSiren()); }
 
-    function toggleCamSiren(btn) {
-      btn.classList.toggle('on', toggleSiren());
-    }
-
-    // Camera Mode
     let camPeer = null, camStream = null, camConn = null;
     let facingMode = 'environment', flashOn = false, powerSaveOn = false;
 
@@ -285,27 +288,49 @@
       lastTap = now;
     }
 
-    // Viewer Mode
     let viewPeer = null, viewConn = null, remoteStream = null;
     let rotation = 0, talkStream = null, mediaRec = null, recChunks = [];
 
-    function applyVideoTransform() {
+    // True fit without zoom/crop: swaps width/height on 90/270 deg rotation
+    function layoutVideo() {
       const wrap = document.getElementById('viewerWrap');
       const vid = document.getElementById('remoteVideo');
       if (!wrap || !vid) return;
-      const rect = wrap.getBoundingClientRect();
+      const boxW = wrap.clientWidth;
+      const boxH = wrap.clientHeight;
+      if (!boxW || !boxH) return;
+
       const isSideways = rotation % 180 !== 0;
-      let scale = 1;
-      if (isSideways && rect.width > 0 && rect.height > 0) {
-        const ratio = Math.max(rect.width / rect.height, rect.height / rect.width);
-        scale = Math.max(1.25, Math.min(ratio, 2.2));
+      const vidRatio = (vid.videoWidth && vid.videoHeight) ? (vid.videoWidth / vid.videoHeight) : (16 / 9);
+      const effRatio = isSideways ? (1 / vidRatio) : vidRatio;
+
+      let targetW, targetH;
+      if (boxW / boxH > effRatio) {
+        targetH = boxH;
+        targetW = boxH * effRatio;
+      } else {
+        targetW = boxW;
+        targetH = boxW / effRatio;
       }
-      vid.style.transform = 'rotate(' + rotation + 'deg) scale(' + scale + ')';
+
+      if (isSideways) {
+        vid.style.width = targetH + 'px';
+        vid.style.height = targetW + 'px';
+      } else {
+        vid.style.width = targetW + 'px';
+        vid.style.height = targetH + 'px';
+      }
+      vid.style.transform = 'rotate(' + rotation + 'deg)';
     }
 
-    window.addEventListener('resize', applyVideoTransform);
-    window.addEventListener('orientationchange', () => setTimeout(applyVideoTransform, 200));
-    document.addEventListener('fullscreenchange', () => setTimeout(applyVideoTransform, 150));
+    window.addEventListener('resize', layoutVideo);
+    window.addEventListener('orientationchange', () => setTimeout(layoutVideo, 250));
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch (_) {}
+      }
+      setTimeout(layoutVideo, 250);
+    });
 
     function connectViewer() {
       const viewStatus = document.getElementById('viewStatus');
@@ -326,10 +351,12 @@
           call.answer();
           call.on('stream', stream => {
             remoteStream = stream;
-            document.getElementById('remoteVideo').srcObject = stream;
+            const vid = document.getElementById('remoteVideo');
+            vid.srcObject = stream;
+            vid.onloadedmetadata = layoutVideo;
             viewDot.className = 'dot live';
             viewStatus.textContent = 'Live stream connected!';
-            applyVideoTransform();
+            layoutVideo();
           });
         });
         viewPeer.on('error', e => {
@@ -347,13 +374,11 @@
       else viewPeer.once('open', openConn);
     }
 
-    function sendCmd(cmd) {
-      if (viewConn && viewConn.open) viewConn.send(cmd);
-    }
+    function sendCmd(cmd) { if (viewConn && viewConn.open) viewConn.send(cmd); }
 
     function rotateViewer() {
       rotation = (rotation + 90) % 360;
-      applyVideoTransform();
+      layoutVideo();
     }
 
     async function toggleFullscreen() {
@@ -361,19 +386,19 @@
       try {
         if (!document.fullscreenElement) {
           await (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
+          if (screen.orientation && screen.orientation.lock) {
+            try { await screen.orientation.lock('landscape'); } catch (_) {}
+          }
         } else {
           await document.exitFullscreen();
         }
       } catch (_) {}
-      setTimeout(applyVideoTransform, 200);
+      setTimeout(layoutVideo, 250);
     }
 
     async function toggleTalk(btn) {
       const viewStatus = document.getElementById('viewStatus');
-      if (!viewConn || !viewConn.open) {
-        viewStatus.textContent = 'Connect to Camera first.';
-        return;
-      }
+      if (!viewConn || !viewConn.open) { viewStatus.textContent = 'Connect to Camera first.'; return; }
       if (talkStream) {
         talkStream.getTracks().forEach(t => t.stop());
         talkStream = null;
@@ -393,10 +418,7 @@
 
     function toggleRecord(btn) {
       const viewStatus = document.getElementById('viewStatus');
-      if (!remoteStream) {
-        viewStatus.textContent = 'No live video stream to record.';
-        return;
-      }
+      if (!remoteStream) { viewStatus.textContent = 'No live video stream to record.'; return; }
       if (mediaRec && mediaRec.state === 'recording') {
         mediaRec.stop();
         btn.classList.remove('on');
