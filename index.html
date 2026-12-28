@@ -1,1171 +1,425 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CamGuard Demo — WebRTC Security Camera</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PeerJS for WebRTC P2P Video, Audio & DataChannel -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Inter Font -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            obsidian: '#09090b',
-            surface: '#111115',
-            card: '#18181d',
-            accent: '#3b82f6',
-            danger: '#ef4444',
-            success: '#10b981',
-            warn: '#f59e0b',
-          }
-        }
-      }
-    };
-  </script>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CamGuard - Security Camera</title>
+  <!-- PeerJS for WebRTC Live Streaming -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background-color: #09090b;
-      color: #f4f4f5;
-      font-family: 'Inter', system-ui, sans-serif;
-      overflow-x: hidden;
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #eab308;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; display: flex; flex-direction: column; align-items: center; }
+    .container { width: 100%; max-width: 720px; }
+    header { text-align: center; margin-bottom: 18px; }
+    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    header p { font-size: 0.85rem; color: var(--muted); }
+
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+    .mode-btn {
+      padding: 14px; border-radius: 12px; border: 2px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: 0.2s;
+    }
+    .mode-btn.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.18); }
+
+    .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .panel.active { display: block; }
+
+    .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); }
+    .dot.live { background: var(--success); }
+    .dot.err { background: var(--danger); }
+
+    .id-box {
+      background: var(--bg); border: 1px dashed var(--border); padding: 12px;
+      border-radius: 10px; text-align: center; margin-bottom: 12px;
+    }
+    .id-value { font-size: 1.6rem; font-weight: 700; letter-spacing: 4px; color: var(--primary); margin-top: 4px; user-select: all; }
+
+    .video-wrap {
+      position: relative; width: 100%; background: #000; border-radius: 10px;
+      overflow: hidden; aspect-ratio: 16 / 9; margin-bottom: 12px; display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; height: 100%; object-fit: contain; transition: transform 0.2s ease; }
+
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    button.ctrl {
+      padding: 10px 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.85rem; font-weight: 500;
+      cursor: pointer; transition: 0.15s;
+    }
+    button.ctrl:hover { background: #26354d; }
+    button.ctrl.on { background: var(--primary); border-color: var(--primary); }
+    button.ctrl.danger { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); color: #fca5a5; }
+    button.ctrl.danger.on { background: var(--danger); color: #fff; }
+
+    .connect-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .connect-row input {
+      flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 1rem; text-transform: uppercase; letter-spacing: 2px;
+    }
+    .connect-row button {
+      padding: 10px 18px; border-radius: 8px; border: none; background: var(--primary);
+      color: #fff; font-weight: 600; cursor: pointer;
     }
 
-    /* Subtle pulse for live & siren states */
-    @keyframes sirenPulse {
-      0%, 100% { background-color: rgba(239, 68, 68, 0.25); box-shadow: 0 0 24px rgba(239, 68, 68, 0.65); border-color: #ef4444; }
-      50% { background-color: rgba(239, 68, 68, 0.65); box-shadow: 0 0 36px rgba(239, 68, 68, 0.95); border-color: #fca5a5; }
+    .clips { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .clips h3 { font-size: 0.9rem; margin-bottom: 8px; color: var(--muted); }
+    .clip-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg); padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 0.82rem;
     }
-    .siren-active {
-      animation: sirenPulse 0.7s infinite ease-in-out;
-    }
+    .clip-item a { color: var(--primary); text-decoration: none; font-weight: 600; }
 
-    @keyframes liveDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+    /* OLED Black Screen Overlay */
+    #blackout {
+      display: none; position: fixed; inset: 0; background: #000; z-index: 9999;
+      color: #333; align-items: center; justify-content: center; font-size: 0.85rem; user-select: none;
     }
-    .live-dot {
-      animation: liveDot 1.4s infinite ease-in-out;
-    }
-
-    /* Smooth video rotation transitions */
-    .video-stage {
-      position: relative;
-      overflow: hidden;
-      background: #000;
-    }
-    .video-stage video {
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: center center;
-    }
-
-    /* Custom sleek scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #111115; }
-    ::-webkit-scrollbar-thumb { background: #2d2d36; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3f3f4a; }
+    #blackout.show { display: flex; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-obsidian text-zinc-100 selection:bg-blue-500/30">
+<body>
+  <div class="container">
+    <header>
+      <h1>CamGuard Demo</h1>
+      <p>No external CSS needed • Works even without a webcam on Viewer PC</p>
+    </header>
 
-  <!-- Toast Notification Container (replaces alert/confirm) -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-xs w-full pointer-events-none px-2"></div>
+    <!-- Mode Switcher -->
+    <div class="mode-switch">
+      <button type="button" id="btnModeCam" class="mode-btn">📷 Camera Mode (Old Phone)</button>
+      <button type="button" id="btnModeView" class="mode-btn active">🖥️ Viewer Mode (Phone / PC)</button>
+    </div>
 
-  <!-- =========================================================
-       TOP HEADER BAR
-       ========================================================= -->
-  <header class="w-full border-b border-zinc-800/80 bg-surface/90 backdrop-blur-md sticky top-0 z-40">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
-          <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
-        </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none text-white">CamGuard <span class="text-blue-400 font-semibold text-xs sm:text-sm">Demo</span></h1>
-          <p class="text-[11px] text-zinc-400 mt-0.5">WebRTC P2P Security Monitor</p>
-        </div>
+    <!-- CAMERA PANEL -->
+    <div id="panelCam" class="panel">
+      <div class="status"><span id="camDot" class="dot"></span><span id="camStatus">Click "Start Camera" to begin</span></div>
+      <div class="id-box">
+        <div style="font-size:0.78rem;color:var(--muted);">Camera 6-Digit ID</div>
+        <div id="camId" class="id-value">------</div>
       </div>
-
-      <div class="flex items-center gap-2">
-        <div id="global-status-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800/80 border border-zinc-700/60 text-xs font-medium text-zinc-300">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>Ready</span>
-        </div>
-        <button id="home-btn" onclick="goHome()" class="hidden px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
-          <i data-lucide="home" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Home</span>
-        </button>
+      <div class="video-wrap">
+        <video id="camVideo" autoplay playsinline muted></video>
+      </div>
+      <div class="controls">
+        <button type="button" id="btnStartCam" class="ctrl on">▶ Start Camera</button>
+        <button type="button" id="btnCamFlip" class="ctrl">🔄 Flip Cam</button>
+        <button type="button" id="btnCamFlash" class="ctrl">🔦 Flash</button>
+        <button type="button" id="btnCamPower" class="ctrl">🔋 Power Save</button>
+        <button type="button" id="btnCamBlack" class="ctrl">🌙 Black Screen</button>
+        <button type="button" id="btnCamSiren" class="ctrl danger">🚨 Test Siren</button>
       </div>
     </div>
-  </header>
 
-  <!-- =========================================================
-       MAIN CONTENT AREA
-       ========================================================= -->
-  <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
-
-    <!-- -------------------------------------------------------
-         1. LANDING / MODE SELECTION SCREEN
-         ------------------------------------------------------- -->
-    <section id="view-landing" class="flex flex-col items-center justify-center min-h-[70vh] text-center">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium mb-4">
-        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 live-dot"></span>
-        Direct Peer-to-Peer • No Cloud Fees
+    <!-- VIEWER PANEL -->
+    <div id="panelView" class="panel active">
+      <div class="status"><span id="viewDot" class="dot"></span><span id="viewStatus">Enter Camera ID and click Connect</span></div>
+      <div class="connect-row">
+        <input id="inputCamId" type="text" maxlength="6" placeholder="6-DIGIT ID" />
+        <button type="button" id="btnConnect">Connect</button>
       </div>
-
-      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white max-w-2xl">
-        Turn any spare phone into an <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">HD Security Camera</span>
-      </h2>
-      <p class="mt-3 text-sm sm:text-base text-zinc-400 max-w-xl leading-relaxed">
-        Stream live HD video &amp; two-way audio, trigger remote siren &amp; flashlight, switch cameras, save power with black-screen mode, and record playback clips locally.
-      </p>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-3xl mt-10">
-        <!-- Camera Mode Card -->
-        <button onclick="enterCameraMode()" class="group text-left p-6 rounded-2xl bg-card border border-zinc-800 hover:border-blue-500/60 hover:bg-zinc-800/70 transition-all duration-200 shadow-xl hover:shadow-blue-500/10 flex flex-col justify-between">
-          <div>
-            <div class="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 mb-4 group-hover:scale-105 transition-transform">
-              <i data-lucide="camera" class="w-6 h-6"></i>
-            </div>
-            <h3 class="text-xl font-bold text-white flex items-center gap-2">
-              Camera Mode
-              <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-semibold">Old Phone</span>
-            </h3>
-            <p class="text-sm text-zinc-400 mt-2 leading-relaxed">
-              Broadcast HD video &amp; audio using the spare phone's camera. Includes OLED black-screen saver, siren alarm, remote torch, and local loop recording.
-            </p>
-          </div>
-          <div class="mt-5 flex items-center text-sm font-semibold text-blue-400 group-hover:translate-x-1 transition-transform">
-            Start Camera Broadcaster <i data-lucide="arrow-right" class="w-4 h-4 ml-1.5"></i>
-          </div>
-        </button>
-
-        <!-- Viewer Mode Card -->
-        <button onclick="enterViewerMode()" class="group text-left p-6 rounded-2xl bg-card border border-zinc-800 hover:border-emerald-500/60 hover:bg-zinc-800/70 transition-all duration-200 shadow-xl hover:shadow-emerald-500/10 flex flex-col justify-between">
-          <div>
-            <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 group-hover:scale-105 transition-transform">
-              <i data-lucide="monitor-smartphone" class="w-6 h-6"></i>
-            </div>
-            <h3 class="text-xl font-bold text-white flex items-center gap-2">
-              Viewer Mode
-              <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold">Phone / PC</span>
-            </h3>
-            <p class="text-sm text-zinc-400 mt-2 leading-relaxed">
-              Connect with the 6-character Camera ID to watch live, talk via mic, toggle flash/siren, rotate view, enable power save, and record playback clips.
-            </p>
-          </div>
-          <div class="mt-5 flex items-center text-sm font-semibold text-emerald-400 group-hover:translate-x-1 transition-transform">
-            Open Viewer Dashboard <i data-lucide="arrow-right" class="w-4 h-4 ml-1.5"></i>
-          </div>
-        </button>
+      <div class="video-wrap">
+        <video id="remoteVideo" autoplay playsinline controls></video>
       </div>
-
-      <!-- Quick Tip -->
-      <div class="mt-8 p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80 text-xs text-zinc-400 max-w-2xl flex items-start gap-2.5 text-left">
-        <i data-lucide="info" class="w-4 h-4 text-blue-400 shrink-0 mt-0.5"></i>
-        <span>
-          <strong class="text-zinc-200">How to test fast:</strong> Open this same page on two devices (or two browser tabs). Pick <strong>Camera Mode</strong> on one to get a 6-character ID, then enter that ID in <strong>Viewer Mode</strong> on the other.
-        </span>
+      <div class="controls">
+        <button type="button" id="btnViewTalk" class="ctrl">🎤 Talk (Mic)</button>
+        <button type="button" id="btnViewFlip" class="ctrl">🔄 Flip Cam</button>
+        <button type="button" id="btnViewRotate" class="ctrl">↻ Rotate 90°</button>
+        <button type="button" id="btnViewFlash" class="ctrl">🔦 Flash</button>
+        <button type="button" id="btnViewPower" class="ctrl">🔋 Power Save</button>
+        <button type="button" id="btnViewRec" class="ctrl danger">⏺ Record Clip</button>
+        <button type="button" id="btnViewSiren" class="ctrl danger">🚨 Siren</button>
       </div>
-    </section>
-
-    <!-- -------------------------------------------------------
-         2. CAMERA MODE (BROADCASTER)
-         ------------------------------------------------------- -->
-    <section id="view-camera" class="hidden space-y-5">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <!-- Live Preview Column -->
-        <div class="lg:col-span-2 space-y-3">
-          <div class="video-stage w-full aspect-video rounded-2xl border border-zinc-800 shadow-2xl bg-black relative">
-            <video id="cam-preview-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-
-            <!-- Top Overlays -->
-            <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-              <div class="flex items-center gap-2">
-                <span id="cam-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-zinc-700 text-xs font-semibold text-amber-300">
-                  <span class="w-2 h-2 rounded-full bg-amber-400 live-dot"></span>
-                  WAITING
-                </span>
-                <span id="cam-rec-badge" class="hidden flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/85 backdrop-blur-md text-xs font-semibold text-white">
-                  <span class="w-2 h-2 rounded-full bg-white live-dot"></span>
-                  LOOP REC
-                </span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span id="cam-battery-badge" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-zinc-700 text-xs font-medium text-zinc-200">
-                  <i data-lucide="battery" class="w-3.5 h-3.5 text-emerald-400"></i>
-                  <span>--%</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Power Save Overlay Badge -->
-            <div id="cam-powersave-banner" class="hidden absolute bottom-3 left-3 right-3 px-3 py-2 rounded-xl bg-amber-500/20 backdrop-blur-md border border-amber-500/40 text-amber-200 text-xs font-medium flex items-center gap-2">
-              <i data-lucide="zap" class="w-4 h-4 shrink-0"></i>
-              <span>Ultra Power Saving ACTIVE — Lowered resolution/FPS &amp; muted local mic</span>
-            </div>
-          </div>
-
-          <!-- Local Camera Controls -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <button onclick="enterBlackScreen()" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2 transition active:scale-95">
-              <i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
-              Black Screen
-            </button>
-            <button id="cam-btn-powersave" onclick="toggleCameraPowerSave()" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2 transition active:scale-95">
-              <i data-lucide="battery-charging" class="w-4 h-4 text-amber-400"></i>
-              Ultra Save
-            </button>
-            <button id="cam-btn-looprec" onclick="toggleLoopRecording()" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2 transition active:scale-95">
-              <i data-lucide="disc" class="w-4 h-4 text-red-400"></i>
-              Loop Record
-            </button>
-            <button onclick="switchCameraLens()" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2 transition active:scale-95">
-              <i data-lucide="refresh-cw" class="w-4 h-4 text-cyan-400"></i>
-              Flip Camera
-            </button>
-          </div>
-        </div>
-
-        <!-- Camera Info & Pairing Panel -->
-        <div class="space-y-4">
-          <!-- Pairing Card -->
-          <div class="p-5 rounded-2xl bg-card border border-zinc-800 shadow-lg">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="text-sm font-semibold text-zinc-300 uppercase tracking-wider">Camera ID</h3>
-              <span class="text-[11px] text-zinc-500">Share with Viewer</span>
-            </div>
-            <div class="flex items-center gap-2 mt-2">
-              <div id="cam-id-display" class="flex-1 px-4 py-3 rounded-xl bg-zinc-950 border border-zinc-700/80 text-center font-mono text-2xl font-extrabold tracking-[0.25em] text-blue-400 select-all">
-                ------
-              </div>
-              <button onclick="copyCameraId()" class="p-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition active:scale-95 shadow-lg shadow-blue-500/20" title="Copy Camera ID">
-                <i data-lucide="copy" class="w-5 h-5"></i>
-              </button>
-            </div>
-            <p id="cam-conn-hint" class="text-xs text-zinc-400 mt-3 leading-relaxed">
-              Keep this page open on your spare phone. Use <strong>Black Screen</strong> mode to save OLED battery while keeping the camera running.
-            </p>
-          </div>
-
-          <!-- Incoming Two-Way Audio Indicator -->
-          <div class="p-4 rounded-2xl bg-card border border-zinc-800 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-300" id="cam-speaker-icon">
-                <i data-lucide="volume-2" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <div class="text-sm font-semibold text-white">Viewer Speaker</div>
-                <div id="cam-speaker-status" class="text-xs text-zinc-400">Waiting for viewer talkback</div>
-              </div>
-            </div>
-            <audio id="cam-remote-audio" autoplay playsinline></audio>
-          </div>
-
-          <!-- Local Loop Clips List -->
-          <div class="p-4 rounded-2xl bg-card border border-zinc-800">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-semibold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="film" class="w-3.5 h-3.5 text-red-400"></i>
-                Local Loop Clips (<span id="cam-clips-count">0</span>/5)
-              </h3>
-              <span class="text-[10px] text-zinc-500">Auto-deletes oldest</span>
-            </div>
-            <div id="cam-clips-list" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs text-zinc-500">
-              No loop clips recorded yet. Click "Loop Record" to save 10s rolling clips.
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- -------------------------------------------------------
-         3. VIEWER MODE (CONTROLLER)
-         ------------------------------------------------------- -->
-    <section id="view-viewer" class="hidden space-y-5">
-      <!-- Connect Bar -->
-      <div class="p-4 rounded-2xl bg-card border border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shadow-lg">
-        <div class="flex-1 flex items-center gap-2 bg-zinc-950 border border-zinc-700/80 rounded-xl px-3.5 py-2.5 focus-within:border-blue-500 transition">
-          <i data-lucide="key-round" class="w-4 h-4 text-zinc-500 shrink-0"></i>
-          <input id="viewer-cam-id-input" type="text" maxlength="6" placeholder="Enter 6-char Camera ID (e.g. A7K9P2)" class="w-full bg-transparent outline-none text-sm sm:text-base font-mono font-bold uppercase tracking-widest text-white placeholder:text-zinc-600 placeholder:font-sans placeholder:tracking-normal placeholder:font-normal" />
-        </div>
-        <button id="viewer-connect-btn" onclick="connectToCamera()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition active:scale-95 shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
-          <i data-lucide="link" class="w-4 h-4"></i>
-          <span>Connect</span>
-        </button>
-      </div>
-
-      <!-- Live Player Stage -->
-      <div class="video-stage w-full aspect-video rounded-2xl border border-zinc-800 shadow-2xl bg-black relative flex items-center justify-center" id="viewer-stage">
-        <video id="viewer-remote-video" autoplay playsinline class="w-full h-full object-contain"></video>
-
-        <!-- Empty/Connecting Placeholder -->
-        <div id="viewer-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-zinc-950/90">
-          <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500 mb-3">
-            <i data-lucide="video-off" class="w-8 h-8"></i>
-          </div>
-          <p class="text-sm font-semibold text-zinc-300">Not Connected to Camera</p>
-          <p class="text-xs text-zinc-500 mt-1 max-w-xs">Enter the 6-character Camera ID from the spare phone above and tap Connect.</p>
-        </div>
-
-        <!-- Live Overlays -->
-        <div id="viewer-overlays" class="hidden absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-          <div class="flex items-center gap-2">
-            <span id="viewer-live-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-zinc-700 text-xs font-semibold text-emerald-400">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
-              LIVE HD
-            </span>
-            <span id="viewer-rec-badge" class="hidden flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 backdrop-blur-md text-xs font-semibold text-white">
-              <span class="w-2 h-2 rounded-full bg-white live-dot"></span>
-              REC <span id="viewer-rec-timer">00:00</span>
-            </span>
-            <span id="viewer-paused-badge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/80 backdrop-blur-md text-xs font-semibold text-black">
-              PAUSED
-            </span>
-          </div>
-          <div class="flex items-center gap-1.5 pointer-events-auto">
-            <button onclick="toggleViewerAudio()" id="viewer-mute-btn" class="p-2 rounded-full bg-black/70 hover:bg-black/90 backdrop-blur-md border border-zinc-700 text-white transition" title="Mute / Unmute Camera Audio">
-              <i data-lucide="volume-2" class="w-4 h-4"></i>
-            </button>
-            <button onclick="toggleFullscreen()" class="p-2 rounded-full bg-black/70 hover:bg-black/90 backdrop-blur-md border border-zinc-700 text-white transition" title="Fullscreen">
-              <i data-lucide="maximize" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Remote Control Bar (Touch-Friendly) -->
-      <div class="p-4 rounded-2xl bg-card border border-zinc-800 shadow-lg">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Remote Controls</h3>
-          <span id="viewer-rotation-label" class="text-[11px] font-mono text-zinc-500">ROT: 0°</span>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-          <!-- Two-Way Talk -->
-          <button id="ctrl-talk" onclick="toggleTalkback()" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="mic-off" class="w-5 h-5 text-zinc-400"></i>
-            <span>Talk</span>
-          </button>
-
-          <!-- Flashlight -->
-          <button id="ctrl-flash" onclick="sendRemoteCmd('torch')" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="flashlight" class="w-5 h-5 text-amber-400"></i>
-            <span>Flash</span>
-          </button>
-
-          <!-- Switch Camera -->
-          <button id="ctrl-switch" onclick="sendRemoteCmd('switch_cam')" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="switch-camera" class="w-5 h-5 text-cyan-400"></i>
-            <span>Flip Cam</span>
-          </button>
-
-          <!-- Rotate View -->
-          <button id="ctrl-rotate" onclick="rotateViewerVideo()" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="rotate-cw" class="w-5 h-5 text-blue-400"></i>
-            <span>Rotate</span>
-          </button>
-
-          <!-- Siren -->
-          <button id="ctrl-siren" onclick="sendRemoteCmd('siren')" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="bell-ring" class="w-5 h-5 text-red-400"></i>
-            <span>Siren</span>
-          </button>
-
-          <!-- Ultra Power Save -->
-          <button id="ctrl-powersave" onclick="sendRemoteCmd('powersave')" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="battery-low" class="w-5 h-5 text-emerald-400"></i>
-            <span>Power Save</span>
-          </button>
-
-          <!-- Record Clip -->
-          <button id="ctrl-record" onclick="toggleViewerRecording()" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="circle-dot" class="w-5 h-5 text-rose-400"></i>
-            <span>Record</span>
-          </button>
-
-          <!-- Pause / Resume -->
-          <button id="ctrl-pause" onclick="toggleViewerPause()" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 transition active:scale-95">
-            <i data-lucide="pause" class="w-5 h-5 text-zinc-300"></i>
-            <span>Pause</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Playback / Recordings Drawer -->
-      <div class="p-5 rounded-2xl bg-card border border-zinc-800 shadow-lg">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <i data-lucide="history" class="w-4 h-4 text-blue-400"></i>
-            Playback &amp; Recorded Clips
-          </h3>
-          <span id="viewer-clips-count" class="text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 font-medium">0 clips</span>
-        </div>
-
-        <div id="viewer-clips-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div class="col-span-full py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
-            No recordings saved yet. Tap <strong>Record</strong> above while connected to save a clip with sound for playback.
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- =========================================================
-       OLED BLACK SCREEN POWER SAVING OVERLAY (CAMERA MODE)
-       ========================================================= -->
-  <div id="black-screen-overlay" onclick="handleBlackScreenTap()" class="hidden fixed inset-0 z-[10000] bg-black flex flex-col items-center justify-center select-none cursor-pointer">
-    <div class="text-zinc-800 text-xs font-medium tracking-wide text-center px-6">
-      <p>OLED Power Saving Active</p>
-      <p class="mt-1 opacity-75">Camera &amp; recording running in background</p>
-      <p class="mt-4 text-[11px] text-zinc-700">Tap twice to wake screen</p>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       PLAYBACK VIDEO MODAL
-       ========================================================= -->
-  <div id="playback-modal" class="hidden fixed inset-0 z-[9990] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-3xl bg-card border border-zinc-700 rounded-2xl overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-        <div>
-          <h4 id="modal-clip-title" class="text-sm font-bold text-white">Playback Clip</h4>
-          <p id="modal-clip-meta" class="text-[11px] text-zinc-400">Recorded with audio</p>
-        </div>
-        <button onclick="closePlaybackModal()" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="bg-black">
-        <video id="modal-video-player" controls autoplay playsinline class="w-full max-h-[65vh]"></video>
-      </div>
-      <div class="px-4 py-3 flex items-center justify-end gap-2 bg-surface border-t border-zinc-800">
-        <a id="modal-download-btn" href="#" download="camguard_clip.webm" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i> Download .webm
-        </a>
-        <button onclick="closePlaybackModal()" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold">Close</button>
+      <div class="clips">
+        <h3>Recorded Clips (Saved in Browser)</h3>
+        <div id="clipList"><span style="font-size:0.8rem;color:var(--muted);">No clips recorded yet.</span></div>
       </div>
     </div>
   </div>
 
-  <!-- =========================================================
-       APPLICATION LOGIC (WebRTC + PeerJS + MediaRecorder)
-       ========================================================= -->
+  <!-- OLED Black Screen -->
+  <div id="blackout">Double-tap anywhere to wake screen</div>
+
   <script>
-    // Initialize Lucide icons
-    lucide.createIcons();
+    // ---------- Mode Switching (Pure JS, Never Blocks) ----------
+    const btnModeCam = document.getElementById('btnModeCam');
+    const btnModeView = document.getElementById('btnModeView');
+    const panelCam = document.getElementById('panelCam');
+    const panelView = document.getElementById('panelView');
 
-    // Global State
-    let peer = null;
-    let currentMode = null; // 'camera' | 'viewer'
-    let dataConn = null;
-    let mediaCall = null;
-
-    // Camera Mode State
-    let camStream = null;
-    let currentFacing = 'environment'; // back camera default
-    let torchEnabled = false;
-    let sirenActive = false;
-    let powerSaveActive = false;
-    let audioCtx = null;
-    let sirenOsc = null;
-    let sirenInterval = null;
-    let lastBlackTap = 0;
-
-    // Loop Recording State (Camera)
-    let loopRecorder = null;
-    let loopRecording = false;
-    let loopTimer = null;
-    let camClips = []; // Max 5 rolling clips
-    const MAX_CAM_CLIPS = 5;
-
-    // Viewer Mode State
-    let viewerStream = null;
-    let viewerRotation = 0;
-    let viewerPaused = false;
-    let viewerMuted = false;
-    let talkbackStream = null;
-    let talkbackCall = null;
-    let talkbackActive = false;
-    let viewerRecorder = null;
-    let viewerRecChunks = [];
-    let viewerRecStart = 0;
-    let viewerRecInterval = null;
-    let viewerClips = [];
-
-    // ---------------------------------------------------------
-    // UI Helpers & Toasts (no alert/confirm)
-    // ---------------------------------------------------------
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const colors = {
-        info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
-        success: 'bg-emerald-950/90 border-emerald-700 text-emerald-100',
-        error: 'bg-red-950/90 border-red-700 text-red-100',
-        warn: 'bg-amber-950/90 border-amber-700 text-amber-100',
-      };
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.innerHTML = `<span>${message}</span>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-6px)';
-        setTimeout(() => toast.remove(), 300);
-      }, 3500);
+    function setMode(mode) {
+      if (mode === 'cam') {
+        btnModeCam.classList.add('active');
+        btnModeView.classList.remove('active');
+        panelCam.classList.add('active');
+        panelView.classList.remove('active');
+      } else {
+        btnModeView.classList.add('active');
+        btnModeCam.classList.remove('active');
+        panelView.classList.add('active');
+        panelCam.classList.remove('active');
+      }
     }
+    btnModeCam.addEventListener('click', () => setMode('cam'));
+    btnModeView.addEventListener('click', () => setMode('view'));
 
-    function setGlobalStatus(text, colorClass = 'bg-emerald-400') {
-      const pill = document.getElementById('global-status-pill');
-      pill.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span><span>${text}</span>`;
-    }
-
-    function generateShortId() {
+    // ---------- Shared Helpers ----------
+    function makeId() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let id = '';
       for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
       return id;
     }
 
-    function cleanupSession() {
-      stopSiren();
-      stopLoopRecording();
-      if (viewerRecInterval) clearInterval(viewerRecInterval);
-      if (viewerRecorder && viewerRecorder.state !== 'inactive') viewerRecorder.stop();
-      if (camStream) camStream.getTracks().forEach(t => t.stop());
-      if (talkbackStream) talkbackStream.getTracks().forEach(t => t.stop());
-      if (peer) { peer.destroy(); peer = null; }
-      camStream = null; dataConn = null; mediaCall = null; viewerStream = null;
-      torchEnabled = false; sirenActive = false; powerSaveActive = false;
-      talkbackActive = false; viewerPaused = false;
-    }
-
-    function goHome() {
-      cleanupSession();
-      currentMode = null;
-      document.getElementById('view-landing').classList.remove('hidden');
-      document.getElementById('view-camera').classList.add('hidden');
-      document.getElementById('view-viewer').classList.add('hidden');
-      document.getElementById('home-btn').classList.add('hidden');
-      setGlobalStatus('Ready', 'bg-emerald-400');
-    }
-
-    // ---------------------------------------------------------
-    // 1. CAMERA MODE (BROADCASTER)
-    // ---------------------------------------------------------
-    async function enterCameraMode() {
-      cleanupSession();
-      currentMode = 'camera';
-      document.getElementById('view-landing').classList.add('hidden');
-      document.getElementById('view-camera').classList.remove('hidden');
-      document.getElementById('home-btn').classList.remove('hidden');
-      setGlobalStatus('Starting Camera...', 'bg-amber-400');
-
-      initBatteryMonitor();
-
-      const ok = await startCameraMedia(currentFacing, powerSaveActive);
-      if (!ok) return;
-
-      const camId = generateShortId();
-      document.getElementById('cam-id-display').textContent = camId;
-
-      peer = new Peer(camId, {
-        debug: 1
-      });
-
-      peer.on('open', (id) => {
-        setGlobalStatus(`Camera: ${id}`, 'bg-blue-400');
-        showToast(`Camera ready! ID: ${id}`, 'success');
-      });
-
-      peer.on('error', (err) => {
-        console.error('PeerJS Camera Error:', err);
-        showToast(`Connection error: ${err.type || err.message}`, 'error');
-      });
-
-      // Handle DataChannel commands from Viewer
-      peer.on('connection', (conn) => {
-        dataConn = conn;
-        conn.on('open', () => {
-          updateCamStatus('CONNECTED', true);
-          showToast('Viewer connected!', 'success');
-          // Send initial stream to Viewer via media call
-          if (camStream) {
-            mediaCall = peer.call(conn.peer, camStream);
-          }
-          syncCameraStateToViewer();
-        });
-
-        conn.on('data', (data) => handleRemoteCommand(data));
-        conn.on('close', () => {
-          updateCamStatus('WAITING', false);
-          showToast('Viewer disconnected', 'warn');
-        });
-      });
-
-      // Handle incoming Talkback Audio Call from Viewer
-      peer.on('call', (call) => {
-        call.answer(); // receive-only answer from camera
-        call.on('stream', (remoteAudioStream) => {
-          const audioEl = document.getElementById('cam-remote-audio');
-          audioEl.srcObject = remoteAudioStream;
-          audioEl.play().catch(() => {});
-          document.getElementById('cam-speaker-status').textContent = 'Viewer is speaking live...';
-          document.getElementById('cam-speaker-icon').classList.add('text-emerald-400', 'bg-emerald-500/20');
-        });
-        call.on('close', () => {
-          document.getElementById('cam-speaker-status').textContent = 'Waiting for viewer talkback';
-          document.getElementById('cam-speaker-icon').classList.remove('text-emerald-400', 'bg-emerald-500/20');
-        });
-      });
-    }
-
-    async function startCameraMedia(facingMode, lowPower = false) {
-      try {
-        if (camStream) camStream.getTracks().forEach(t => t.stop());
-
-        const constraints = {
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: lowPower ? 640 : 1280 },
-            height: { ideal: lowPower ? 360 : 720 },
-            frameRate: { ideal: lowPower ? 12 : 30 }
-          },
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true
-          }
-        };
-
-        camStream = await navigator.mediaDevices.getUserMedia(constraints);
-
-        // If ultra power save is on, mute local mic track to reduce encoding power
-        camStream.getAudioTracks().forEach(t => t.enabled = !lowPower);
-
-        const preview = document.getElementById('cam-preview-video');
-        preview.srcObject = camStream;
-
-        // If connected to a viewer, replace track cleanly
-        if (mediaCall && mediaCall.peerConnection) {
-          const senders = mediaCall.peerConnection.getSenders();
-          const vTrack = camStream.getVideoTracks()[0];
-          const aTrack = camStream.getAudioTracks()[0];
-          const vSender = senders.find(s => s.track && s.track.kind === 'video');
-          const aSender = senders.find(s => s.track && s.track.kind === 'audio');
-          if (vSender && vTrack) vSender.replaceTrack(vTrack);
-          if (aSender && aTrack) aSender.replaceTrack(aTrack);
-        }
-        return true;
-      } catch (err) {
-        console.error(err);
-        showToast('Camera/Mic permission denied or unavailable. Please allow access.', 'error');
-        setGlobalStatus('Permission Error', 'bg-red-500');
-        return false;
-      }
-    }
-
-    function updateCamStatus(text, isOnline) {
-      const badge = document.getElementById('cam-status-badge');
-      if (isOnline) {
-        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600/85 backdrop-blur-md text-xs font-semibold text-white';
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-white live-dot"></span> ${text}`;
-      } else {
-        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-zinc-700 text-xs font-semibold text-amber-300';
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 live-dot"></span> ${text}`;
-      }
-    }
-
-    function copyCameraId() {
-      const id = document.getElementById('cam-id-display').textContent.trim();
-      const temp = document.createElement('textarea');
-      temp.value = id;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-      showToast(`Copied Camera ID: ${id}`, 'success');
-    }
-
-    async function initBatteryMonitor() {
-      if ('getBattery' in navigator) {
-        try {
-          const battery = await navigator.getBattery();
-          const update = () => {
-            const pct = Math.round(battery.level * 100);
-            document.getElementById('cam-battery-badge').innerHTML =
-              `<i data-lucide="${battery.charging ? 'battery-charging' : 'battery'}" class="w-3.5 h-3.5 ${pct < 20 ? 'text-red-400' : 'text-emerald-400'}"></i><span>${pct}%</span>`;
-            lucide.createIcons();
-          };
-          update();
-          battery.addEventListener('levelchange', update);
-          battery.addEventListener('chargingchange', update);
-        } catch (e) {}
-      }
-    }
-
-    // Remote Command Handler on Camera
-    async function handleRemoteCommand(msg) {
-      if (!msg || !msg.cmd) return;
-      switch (msg.cmd) {
-        case 'torch':
-          await toggleTorch();
-          break;
-        case 'switch_cam':
-          await switchCameraLens();
-          break;
-        case 'siren':
-          toggleSiren();
-          break;
-        case 'powersave':
-          await toggleCameraPowerSave();
-          break;
-      }
-      syncCameraStateToViewer();
-    }
-
-    function syncCameraStateToViewer() {
-      if (dataConn && dataConn.open) {
-        dataConn.send({
-          type: 'state',
-          torch: torchEnabled,
-          siren: sirenActive,
-          powersave: powerSaveActive,
-          facing: currentFacing
-        });
-      }
-    }
-
-    async function toggleTorch() {
-      if (!camStream) return;
-      const track = camStream.getVideoTracks()[0];
-      if (!track) return;
-      try {
-        torchEnabled = !torchEnabled;
-        await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
-        showToast(`Flashlight ${torchEnabled ? 'ON' : 'OFF'}`, 'info');
-      } catch (e) {
-        torchEnabled = false;
-        showToast('Flashlight/Torch not supported on this device/browser.', 'warn');
-        if (dataConn && dataConn.open) {
-          dataConn.send({ type: 'notice', message: 'Torch not supported on this camera device.' });
-        }
-      }
-    }
-
-    async function switchCameraLens() {
-      currentFacing = currentFacing === 'environment' ? 'user' : 'environment';
-      torchEnabled = false;
-      await startCameraMedia(currentFacing, powerSaveActive);
-      showToast(`Switched to ${currentFacing === 'user' ? 'Front' : 'Back'} camera`, 'info');
-      syncCameraStateToViewer();
-    }
-
-    async function toggleCameraPowerSave() {
-      powerSaveActive = !powerSaveActive;
-      document.getElementById('cam-powersave-banner').classList.toggle('hidden', !powerSaveActive);
-      const btn = document.getElementById('cam-btn-powersave');
-      btn.classList.toggle('border-amber-500', powerSaveActive);
-      btn.classList.toggle('bg-amber-500/20', powerSaveActive);
-      await startCameraMedia(currentFacing, powerSaveActive);
-      showToast(`Ultra Power Saving ${powerSaveActive ? 'ON (Low Res & Mic Muted)' : 'OFF (HD Restored)'}`, powerSaveActive ? 'warn' : 'success');
-      syncCameraStateToViewer();
-    }
-
-    // Loud Siren Alarm (Web Audio API)
-    function toggleSiren() {
-      if (sirenActive) stopSiren();
-      else startSiren();
-    }
-
-    function startSiren() {
-      try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        sirenOsc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+    let sirenCtx = null, sirenOsc = null, sirenGain = null, sirenInterval = null;
+    function toggleSiren(forceState) {
+      const running = !!sirenOsc;
+      const turnOn = typeof forceState === 'boolean' ? forceState : !running;
+      if (turnOn && !running) {
+        sirenCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sirenOsc = sirenCtx.createOscillator();
+        sirenGain = sirenCtx.createGain();
         sirenOsc.type = 'sawtooth';
-        gain.gain.value = 0.35;
-        sirenOsc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        let high = false;
-        sirenOsc.frequency.setValueAtTime(750, audioCtx.currentTime);
+        sirenOsc.frequency.value = 600;
+        sirenGain.gain.value = 0.5;
+        sirenOsc.connect(sirenGain).connect(sirenCtx.destination);
         sirenOsc.start();
+        let high = false;
         sirenInterval = setInterval(() => {
           high = !high;
-          sirenOsc.frequency.setTargetAtTime(high ? 1350 : 680, audioCtx.currentTime, 0.08);
-        }, 380);
-        sirenActive = true;
-        showToast('SIREN ALARM TRIGGERED!', 'error');
-      } catch (e) {
-        showToast('Unable to start siren audio.', 'error');
+          sirenOsc.frequency.setValueAtTime(high ? 1100 : 550, sirenCtx.currentTime);
+        }, 400);
+        return true;
+      } else if (!turnOn && running) {
+        clearInterval(sirenInterval);
+        sirenOsc.stop();
+        sirenCtx.close();
+        sirenOsc = null; sirenCtx = null;
+        return false;
       }
+      return running;
     }
 
-    function stopSiren() {
-      if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
-      if (sirenOsc) { try { sirenOsc.stop(); sirenOsc.disconnect(); } catch (e) {} sirenOsc = null; }
-      sirenActive = false;
-    }
+    // ---------- CAMERA MODE ----------
+    let camPeer = null, camStream = null, camConn = null;
+    let facingMode = 'environment';
+    let flashOn = false, powerSaveOn = false;
 
-    // OLED Black Screen Mode
-    function enterBlackScreen() {
-      document.getElementById('black-screen-overlay').classList.remove('hidden');
-    }
-    function handleBlackScreenTap() {
-      const now = Date.now();
-      if (now - lastBlackTap < 400) {
-        document.getElementById('black-screen-overlay').classList.add('hidden');
-        showToast('Screen awake', 'info');
-      }
-      lastBlackTap = now;
-    }
+    const camStatus = document.getElementById('camStatus');
+    const camDot = document.getElementById('camDot');
+    const camIdEl = document.getElementById('camId');
+    const camVideo = document.getElementById('camVideo');
 
-    // Local Loop Recording on Camera (10-second rolling clips, max 5)
-    function toggleLoopRecording() {
-      if (loopRecording) stopLoopRecording();
-      else startLoopRecording();
-    }
-
-    function startLoopRecording() {
-      if (!camStream) return;
-      loopRecording = true;
-      document.getElementById('cam-rec-badge').classList.remove('hidden');
-      document.getElementById('cam-btn-looprec').classList.add('border-red-500', 'bg-red-500/20');
-      showToast('Rolling loop recording started (10s clips)', 'success');
-      recordOneLoopChunk();
-    }
-
-    function recordOneLoopChunk() {
-      if (!loopRecording || !camStream) return;
+    async function startCameraStream() {
+      if (camStream) camStream.getTracks().forEach(t => t.stop());
+      const constraints = {
+        video: {
+          facingMode,
+          width: { ideal: powerSaveOn ? 640 : 1280 },
+          height: { ideal: powerSaveOn ? 360 : 720 },
+          frameRate: { ideal: powerSaveOn ? 12 : 24 }
+        },
+        audio: !powerSaveOn
+      };
       try {
-        const chunks = [];
-        loopRecorder = new MediaRecorder(camStream);
-        loopRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-        loopRecorder.onstop = () => {
-          if (chunks.length > 0) {
-            const blob = new Blob(chunks, { type: 'video/webm' });
-            const url = URL.createObjectURL(blob);
-            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            camClips.unshift({ id: Date.now(), url, time, sizeKB: Math.round(blob.size / 1024) });
-            if (camClips.length > MAX_CAM_CLIPS) {
-              const removed = camClips.pop();
-              URL.revokeObjectURL(removed.url);
-            }
-            renderCamClips();
-          }
-          if (loopRecording) recordOneLoopChunk();
-        };
-        loopRecorder.start();
-        loopTimer = setTimeout(() => {
-          if (loopRecorder && loopRecorder.state === 'recording') loopRecorder.stop();
-        }, 10000);
-      } catch (e) {
-        showToast('Loop recording unsupported in this browser.', 'error');
-        stopLoopRecording();
+        camStream = await navigator.mediaDevices.getUserMedia(constraints);
+        camVideo.srcObject = camStream;
+        camDot.className = 'dot live';
+        camStatus.textContent = powerSaveOn ? 'Camera Active (Power Save Mode)' : 'Camera Active (HD)';
+      } catch (err) {
+        camDot.className = 'dot err';
+        camStatus.textContent = 'Camera error: ' + err.message;
       }
     }
 
-    function stopLoopRecording() {
-      loopRecording = false;
-      clearTimeout(loopTimer);
-      if (loopRecorder && loopRecorder.state === 'recording') loopRecorder.stop();
-      document.getElementById('cam-rec-badge')?.classList.add('hidden');
-      document.getElementById('cam-btn-looprec')?.classList.remove('border-red-500', 'bg-red-500/20');
-    }
-
-    function renderCamClips() {
-      document.getElementById('cam-clips-count').textContent = camClips.length;
-      const list = document.getElementById('cam-clips-list');
-      if (camClips.length === 0) {
-        list.innerHTML = 'No loop clips recorded yet.';
+    document.getElementById('btnStartCam').addEventListener('click', async () => {
+      if (typeof Peer === 'undefined') {
+        camStatus.textContent = 'PeerJS blocked / No internet connection.';
+        camDot.className = 'dot err';
         return;
       }
-      list.innerHTML = camClips.map(c => `
-        <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-900 border border-zinc-800">
-          <div class="text-zinc-200 font-medium">${c.time} <span class="text-zinc-500">(${c.sizeKB} KB)</span></div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="openPlaybackModal('${c.url}', 'Loop Clip - ${c.time}', '${c.sizeKB} KB local rolling clip')" class="px-2 py-1 rounded bg-blue-600/20 text-blue-400 hover:bg-blue-600/40">Play</button>
-            <a href="${c.url}" download="loop_${c.id}.webm" class="px-2 py-1 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Save</a>
-          </div>
-        </div>
-      `).join('');
+      await startCameraStream();
+      if (!camPeer) {
+        const id = makeId();
+        camIdEl.textContent = id;
+        camPeer = new Peer('CAMGUARD-' + id);
+        camPeer.on('open', () => {
+          camStatus.textContent = 'Ready! Waiting for Viewer...';
+          camDot.className = 'dot live';
+        });
+        camPeer.on('connection', conn => {
+          camConn = conn;
+          camStatus.textContent = 'Viewer connected!';
+          conn.on('data', handleCamCommand);
+          if (camStream) camPeer.call(conn.peer, camStream);
+        });
+        camPeer.on('call', call => {
+          call.answer(); // receive Viewer talkback audio
+          call.on('stream', audioStream => {
+            const audio = new Audio();
+            audio.srcObject = audioStream;
+            audio.play().catch(() => {});
+          });
+        });
+        camPeer.on('error', e => {
+          camStatus.textContent = 'Connection error: ' + e.type;
+          camDot.className = 'dot err';
+        });
+      }
+    });
+
+    async function handleCamCommand(cmd) {
+      if (cmd === 'flip') {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment';
+        await startCameraStream();
+        if (camConn && camStream) camPeer.call(camConn.peer, camStream);
+      } else if (cmd === 'flash') {
+        const track = camStream?.getVideoTracks()[0];
+        if (track && track.getCapabilities?.().torch) {
+          flashOn = !flashOn;
+          await track.applyConstraints({ advanced: [{ torch: flashOn }] });
+        }
+      } else if (cmd === 'power') {
+        powerSaveOn = !powerSaveOn;
+        await startCameraStream();
+        if (camConn && camStream) camPeer.call(camConn.peer, camStream);
+      } else if (cmd === 'siren') {
+        toggleSiren();
+      }
     }
 
-    // ---------------------------------------------------------
-    // 2. VIEWER MODE (CONTROLLER)
-    // ---------------------------------------------------------
-    function enterViewerMode() {
-      cleanupSession();
-      currentMode = 'viewer';
-      document.getElementById('view-landing').classList.add('hidden');
-      document.getElementById('view-viewer').classList.remove('hidden');
-      document.getElementById('home-btn').classList.remove('hidden');
-      setGlobalStatus('Viewer Ready', 'bg-emerald-400');
-    }
+    document.getElementById('btnCamFlip').addEventListener('click', () => handleCamCommand('flip'));
+    document.getElementById('btnCamFlash').addEventListener('click', () => handleCamCommand('flash'));
+    document.getElementById('btnCamPower').addEventListener('click', () => handleCamCommand('power'));
+    document.getElementById('btnCamSiren').addEventListener('click', (e) => {
+      e.target.classList.toggle('on', toggleSiren());
+    });
 
-    function connectToCamera() {
-      const targetId = document.getElementById('viewer-cam-id-input').value.trim().toUpperCase();
-      if (!targetId || targetId.length < 4) {
-        showToast('Please enter a valid 6-character Camera ID.', 'warn');
+    const blackout = document.getElementById('blackout');
+    document.getElementById('btnCamBlack').addEventListener('click', () => blackout.classList.add('show'));
+    let lastTap = 0;
+    blackout.addEventListener('click', () => {
+      const now = Date.now();
+      if (now - lastTap < 350) blackout.classList.remove('show');
+      lastTap = now;
+    });
+
+    // ---------- VIEWER MODE (No Camera Required!) ----------
+    let viewPeer = null, viewConn = null, remoteStream = null;
+    let rotation = 0, talkStream = null, mediaRec = null, recChunks = [];
+    const viewStatus = document.getElementById('viewStatus');
+    const viewDot = document.getElementById('viewDot');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const clipList = document.getElementById('clipList');
+
+    document.getElementById('btnConnect').addEventListener('click', () => {
+      const targetId = document.getElementById('inputCamId').value.trim().toUpperCase();
+      if (targetId.length !== 6) {
+        viewStatus.textContent = 'Please enter a valid 6-digit Camera ID.';
         return;
       }
-
-      if (peer) peer.destroy();
-      setGlobalStatus('Connecting...', 'bg-amber-400');
-      showToast(`Connecting to camera ${targetId}...`, 'info');
-
-      peer = new Peer({ debug: 1 });
-
-      peer.on('open', () => {
-        dataConn = peer.connect(targetId, { reliable: true });
-        dataConn.on('open', () => {
-          setGlobalStatus(`Viewing: ${targetId}`, 'bg-emerald-400');
-          showToast('Connected! Waiting for live HD video...', 'success');
-        });
-        dataConn.on('data', (msg) => {
-          if (msg.type === 'state') updateViewerRemoteButtons(msg);
-          if (msg.type === 'notice') showToast(msg.message, 'warn');
-        });
-        dataConn.on('close', () => {
-          setGlobalStatus('Disconnected', 'bg-red-500');
-          showToast('Camera disconnected.', 'warn');
-        });
-      });
-
-      peer.on('call', (call) => {
-        mediaCall = call;
+      if (typeof Peer === 'undefined') {
+        viewStatus.textContent = 'PeerJS blocked / No internet connection.';
+        viewDot.className = 'dot err';
+        return;
+      }
+      if (!viewPeer) viewPeer = new Peer();
+      viewStatus.textContent = 'Connecting to ' + targetId + '...';
+      viewPeer.on('open', () => connectToCam(targetId));
+      viewPeer.on('call', call => {
         call.answer();
-        call.on('stream', (stream) => {
-          viewerStream = stream;
-          const video = document.getElementById('viewer-remote-video');
-          video.srcObject = stream;
-          video.play().catch(() => {});
-          document.getElementById('viewer-placeholder').classList.add('hidden');
-          document.getElementById('viewer-overlays').classList.remove('hidden');
+        call.on('stream', stream => {
+          remoteStream = stream;
+          remoteVideo.srcObject = stream;
+          viewDot.className = 'dot live';
+          viewStatus.textContent = 'Live stream connected!';
         });
       });
+      if (viewPeer.open) connectToCam(targetId);
+    });
 
-      peer.on('error', (err) => {
-        console.error('Viewer Peer Error:', err);
-        showToast(`Could not connect (${err.type || err.message}). Check Camera ID.`, 'error');
-        setGlobalStatus('Connection Failed', 'bg-red-500');
+    function connectToCam(targetId) {
+      viewConn = viewPeer.connect('CAMGUARD-' + targetId);
+      viewConn.on('open', () => {
+        viewStatus.textContent = 'Connected! Waiting for video...';
+      });
+      viewConn.on('error', () => {
+        viewStatus.textContent = 'Failed to connect to Camera.';
+        viewDot.className = 'dot err';
       });
     }
 
-    function sendRemoteCmd(cmd) {
-      if (!dataConn || !dataConn.open) {
-        showToast('Connect to a camera first.', 'warn');
+    function sendCmd(cmd) {
+      if (viewConn && viewConn.open) viewConn.send(cmd);
+    }
+
+    document.getElementById('btnViewFlip').addEventListener('click', () => sendCmd('flip'));
+    document.getElementById('btnViewFlash').addEventListener('click', () => sendCmd('flash'));
+    document.getElementById('btnViewPower').addEventListener('click', () => sendCmd('power'));
+    document.getElementById('btnViewSiren').addEventListener('click', () => sendCmd('siren'));
+    document.getElementById('btnViewRotate').addEventListener('click', () => {
+      rotation = (rotation + 90) % 360;
+      remoteVideo.style.transform = `rotate(${rotation}deg)`;
+    });
+
+    // Two-way Talkback (requests mic only when clicked)
+    document.getElementById('btnViewTalk').addEventListener('click', async (e) => {
+      if (!viewConn) return;
+      if (talkStream) {
+        talkStream.getTracks().forEach(t => t.stop());
+        talkStream = null;
+        e.target.classList.remove('on');
+        e.target.textContent = '🎤 Talk (Mic)';
         return;
       }
-      dataConn.send({ cmd });
-    }
+      try {
+        talkStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        viewPeer.call(viewConn.peer, talkStream);
+        e.target.classList.add('on');
+        e.target.textContent = '🛑 Stop Talk';
+      } catch (err) {
+        viewStatus.textContent = 'Mic not found on this device.';
+      }
+    });
 
-    function updateViewerRemoteButtons(state) {
-      // Flashlight
-      const flashBtn = document.getElementById('ctrl-flash');
-      flashBtn.classList.toggle('border-amber-400', !!state.torch);
-      flashBtn.classList.toggle('bg-amber-500/20', !!state.torch);
-
-      // Siren
-      const sirenBtn = document.getElementById('ctrl-siren');
-      sirenBtn.classList.toggle('siren-active', !!state.siren);
-
-      // Power Save
-      const psBtn = document.getElementById('ctrl-powersave');
-      psBtn.classList.toggle('border-emerald-400', !!state.powersave);
-      psBtn.classList.toggle('bg-emerald-500/20', !!state.powersave);
-    }
-
-    function rotateViewerVideo() {
-      viewerRotation = (viewerRotation + 90) % 360;
-      const vid = document.getElementById('viewer-remote-video');
-      const scale = (viewerRotation % 180 !== 0) ? 0.62 : 1;
-      vid.style.transform = `rotate(${viewerRotation}deg) scale(${scale})`;
-      document.getElementById('viewer-rotation-label').textContent = `ROT: ${viewerRotation}°`;
-    }
-
-    function toggleViewerAudio() {
-      const vid = document.getElementById('viewer-remote-video');
-      viewerMuted = !viewerMuted;
-      vid.muted = viewerMuted;
-      const btn = document.getElementById('viewer-mute-btn');
-      btn.innerHTML = `<i data-lucide="${viewerMuted ? 'volume-x' : 'volume-2'}" class="w-4 h-4 ${viewerMuted ? 'text-red-400' : ''}"></i>`;
-      lucide.createIcons();
-    }
-
-    function toggleFullscreen() {
-      const stage = document.getElementById('viewer-stage');
-      if (!document.fullscreenElement) stage.requestFullscreen?.();
-      else document.exitFullscreen?.();
-    }
-
-    function toggleViewerPause() {
-      const vid = document.getElementById('viewer-remote-video');
-      viewerPaused = !viewerPaused;
-      if (viewerPaused) vid.pause();
-      else vid.play().catch(() => {});
-      document.getElementById('viewer-paused-badge').classList.toggle('hidden', !viewerPaused);
-      const btn = document.getElementById('ctrl-pause');
-      btn.innerHTML = `<i data-lucide="${viewerPaused ? 'play' : 'pause'}" class="w-5 h-5 ${viewerPaused ? 'text-emerald-400' : 'text-zinc-300'}"></i><span>${viewerPaused ? 'Resume' : 'Pause'}</span>`;
-      lucide.createIcons();
-    }
-
-    // Two-Way Talkback (Viewer -> Camera Speaker)
-    async function toggleTalkback() {
-      if (!peer || !dataConn || !dataConn.open) {
-        showToast('Connect to a camera first to use Talkback.', 'warn');
+    // Record Clip from Viewer
+    document.getElementById('btnViewRec').addEventListener('click', (e) => {
+      if (!remoteStream) return;
+      if (mediaRec && mediaRec.state === 'recording') {
+        mediaRec.stop();
+        e.target.classList.remove('on');
+        e.target.textContent = '⏺ Record Clip';
         return;
       }
-      const btn = document.getElementById('ctrl-talk');
-      if (!talkbackActive) {
-        try {
-          talkbackStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          talkbackCall = peer.call(dataConn.peer, talkbackStream);
-          talkbackActive = true;
-          btn.classList.add('border-emerald-400', 'bg-emerald-500/20');
-          btn.innerHTML = `<i data-lucide="mic" class="w-5 h-5 text-emerald-400"></i><span>Talking</span>`;
-          lucide.createIcons();
-          showToast('Mic ON — You are speaking through the camera phone!', 'success');
-        } catch (e) {
-          showToast('Microphone permission denied.', 'error');
-        }
-      } else {
-        if (talkbackStream) talkbackStream.getTracks().forEach(t => t.stop());
-        if (talkbackCall) talkbackCall.close();
-        talkbackActive = false;
-        btn.classList.remove('border-emerald-400', 'bg-emerald-500/20');
-        btn.innerHTML = `<i data-lucide="mic-off" class="w-5 h-5 text-zinc-400"></i><span>Talk</span>`;
-        lucide.createIcons();
-        showToast('Mic OFF', 'info');
-      }
-    }
-
-    // Record Live Clip on Viewer (with Sound)
-    function toggleViewerRecording() {
-      if (!viewerStream) {
-        showToast('No live video stream to record.', 'warn');
-        return;
-      }
-      const btn = document.getElementById('ctrl-record');
-      const badge = document.getElementById('viewer-rec-badge');
-
-      if (!viewerRecorder || viewerRecorder.state === 'inactive') {
-        viewerRecChunks = [];
-        try {
-          viewerRecorder = new MediaRecorder(viewerStream);
-        } catch (e) {
-          showToast('Recording not supported on this browser.', 'error');
-          return;
-        }
-        viewerRecorder.ondataavailable = (e) => { if (e.data.size > 0) viewerRecChunks.push(e.data); };
-        viewerRecorder.onstop = () => {
-          const blob = new Blob(viewerRecChunks, { type: 'video/webm' });
-          const url = URL.createObjectURL(blob);
-          const durationSec = Math.max(1, Math.round((Date.now() - viewerRecStart) / 1000));
-          const timestamp = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          viewerClips.unshift({ id: Date.now(), url, timestamp, duration: `${durationSec}s`, sizeKB: Math.round(blob.size / 1024) });
-          renderViewerClips();
-          showToast('Clip saved to Playback section!', 'success');
-        };
-        viewerRecorder.start();
-        viewerRecStart = Date.now();
-        badge.classList.remove('hidden');
-        btn.classList.add('border-red-500', 'bg-red-500/20');
-        btn.innerHTML = `<i data-lucide="square" class="w-5 h-5 text-red-400"></i><span>Stop</span>`;
-        lucide.createIcons();
-
-        viewerRecInterval = setInterval(() => {
-          const secs = Math.floor((Date.now() - viewerRecStart) / 1000);
-          const m = String(Math.floor(secs / 60)).padStart(2, '0');
-          const s = String(secs % 60).padStart(2, '0');
-          document.getElementById('viewer-rec-timer').textContent = `${m}:${s}`;
-        }, 500);
-      } else {
-        viewerRecorder.stop();
-        clearInterval(viewerRecInterval);
-        badge.classList.add('hidden');
-        btn.classList.remove('border-red-500', 'bg-red-500/20');
-        btn.innerHTML = `<i data-lucide="circle-dot" class="w-5 h-5 text-rose-400"></i><span>Record</span>`;
-        lucide.createIcons();
-      }
-    }
-
-    function renderViewerClips() {
-      document.getElementById('viewer-clips-count').textContent = `${viewerClips.length} clip${viewerClips.length === 1 ? '' : 's'}`;
-      const grid = document.getElementById('viewer-clips-grid');
-      if (viewerClips.length === 0) {
-        grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">No recordings saved yet. Tap <strong>Record</strong> above while connected to save a clip with sound.</div>`;
-        return;
-      }
-      grid.innerHTML = viewerClips.map(c => `
-        <div class="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between">
-            <div>
-              <div class="text-xs font-bold text-white">${c.timestamp}</div>
-              <div class="text-[11px] text-zinc-400 mt-0.5">Duration: ${c.duration} • ${c.sizeKB} KB</div>
-            </div>
-            <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 text-[10px] font-semibold">WEBM</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openPlaybackModal('${c.url}', 'Recording • ${c.timestamp}', 'Duration: ${c.duration} • ${c.sizeKB} KB')" class="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-center gap-1">
-              <i data-lucide="play" class="w-3.5 h-3.5"></i> Play
-            </button>
-            <a href="${c.url}" download="camguard_${c.id}.webm" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200" title="Download">
-              <i data-lucide="download" class="w-4 h-4"></i>
-            </a>
-            <button onclick="deleteViewerClip(${c.id})" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-red-600/80 text-zinc-300 hover:text-white" title="Delete">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `).join('');
-      lucide.createIcons();
-    }
-
-    function deleteViewerClip(id) {
-      const idx = viewerClips.findIndex(c => c.id === id);
-      if (idx !== -1) {
-        URL.revokeObjectURL(viewerClips[idx].url);
-        viewerClips.splice(idx, 1);
-        renderViewerClips();
-      }
-    }
-
-    // Playback Modal
-    function openPlaybackModal(url, title, meta) {
-      document.getElementById('modal-clip-title').textContent = title;
-      document.getElementById('modal-clip-meta').textContent = meta;
-      const player = document.getElementById('modal-video-player');
-      player.src = url;
-      document.getElementById('modal-download-btn').href = url;
-      document.getElementById('playback-modal').classList.remove('hidden');
-    }
-
-    function closePlaybackModal() {
-      const player = document.getElementById('modal-video-player');
-      player.pause();
-      player.src = '';
-      document.getElementById('playback-modal').classList.add('hidden');
-    }
+      recChunks = [];
+      mediaRec = new MediaRecorder(remoteStream);
+      mediaRec.ondataavailable = ev => { if (ev.data.size) recChunks.push(ev.data); };
+      mediaRec.onstop = () => {
+        const blob = new Blob(recChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const time = new Date().toLocaleTimeString();
+        if (clipList.querySelector('span')) clipList.innerHTML = '';
+        const item = document.createElement('div');
+        item.className = 'clip-item';
+        item.innerHTML = `<span>Clip - ${time}</span><a href="${url}" download="camguard-${Date.now()}.webm">Download</a>`;
+        clipList.prepend(item);
+      };
+      mediaRec.start();
+      e.target.classList.add('on');
+      e.target.textContent = '⏹ Stop Rec';
+    });
   </script>
 </body>
 </html>
