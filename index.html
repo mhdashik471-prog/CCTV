@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CamGuard - Security Camera</title>
-  <!-- PeerJS for WebRTC Live Streaming -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
@@ -49,9 +48,17 @@
 
     .video-wrap {
       position: relative; width: 100%; background: #000; border-radius: 10px;
-      overflow: hidden; aspect-ratio: 16 / 9; margin-bottom: 12px; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; aspect-ratio: 16 / 9; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: center;
     }
-    video { width: 100%; height: 100%; object-fit: contain; transition: transform 0.2s ease; }
+    .video-wrap:fullscreen,
+    .video-wrap:-webkit-full-screen {
+      width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; margin: 0;
+    }
+    video {
+      width: 100%; height: 100%; object-fit: cover;
+      transform-origin: center center; transition: transform 0.2s ease;
+    }
 
     .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
     button.ctrl {
@@ -82,7 +89,6 @@
     }
     .clip-item a { color: var(--primary); text-decoration: none; font-weight: 600; }
 
-    /* OLED Black Screen Overlay */
     #blackout {
       display: none; position: fixed; inset: 0; background: #000; z-index: 9999;
       color: #333; align-items: center; justify-content: center; font-size: 0.85rem; user-select: none;
@@ -94,16 +100,14 @@
   <div class="container">
     <header>
       <h1>CamGuard Demo</h1>
-      <p>No external CSS needed • Works even without a webcam on Viewer PC</p>
+      <p>Full-screen 90° rotation fix • No external CSS needed</p>
     </header>
 
-    <!-- Mode Switcher -->
     <div class="mode-switch">
       <button type="button" id="btnModeCam" class="mode-btn">📷 Camera Mode (Old Phone)</button>
       <button type="button" id="btnModeView" class="mode-btn active">🖥️ Viewer Mode (Phone / PC)</button>
     </div>
 
-    <!-- CAMERA PANEL -->
     <div id="panelCam" class="panel">
       <div class="status"><span id="camDot" class="dot"></span><span id="camStatus">Click "Start Camera" to begin</span></div>
       <div class="id-box">
@@ -123,20 +127,20 @@
       </div>
     </div>
 
-    <!-- VIEWER PANEL -->
     <div id="panelView" class="panel active">
       <div class="status"><span id="viewDot" class="dot"></span><span id="viewStatus">Enter Camera ID and click Connect</span></div>
       <div class="connect-row">
         <input id="inputCamId" type="text" maxlength="6" placeholder="6-DIGIT ID" />
         <button type="button" id="btnConnect">Connect</button>
       </div>
-      <div class="video-wrap">
+      <div id="viewerWrap" class="video-wrap">
         <video id="remoteVideo" autoplay playsinline controls></video>
       </div>
       <div class="controls">
         <button type="button" id="btnViewTalk" class="ctrl">🎤 Talk (Mic)</button>
         <button type="button" id="btnViewFlip" class="ctrl">🔄 Flip Cam</button>
         <button type="button" id="btnViewRotate" class="ctrl">↻ Rotate 90°</button>
+        <button type="button" id="btnViewFull" class="ctrl">⛶ Fullscreen</button>
         <button type="button" id="btnViewFlash" class="ctrl">🔦 Flash</button>
         <button type="button" id="btnViewPower" class="ctrl">🔋 Power Save</button>
         <button type="button" id="btnViewRec" class="ctrl danger">⏺ Record Clip</button>
@@ -149,33 +153,24 @@
     </div>
   </div>
 
-  <!-- OLED Black Screen -->
   <div id="blackout">Double-tap anywhere to wake screen</div>
 
   <script>
-    // ---------- Mode Switching (Pure JS, Never Blocks) ----------
     const btnModeCam = document.getElementById('btnModeCam');
     const btnModeView = document.getElementById('btnModeView');
     const panelCam = document.getElementById('panelCam');
     const panelView = document.getElementById('panelView');
 
     function setMode(mode) {
-      if (mode === 'cam') {
-        btnModeCam.classList.add('active');
-        btnModeView.classList.remove('active');
-        panelCam.classList.add('active');
-        panelView.classList.remove('active');
-      } else {
-        btnModeView.classList.add('active');
-        btnModeCam.classList.remove('active');
-        panelView.classList.add('active');
-        panelCam.classList.remove('active');
-      }
+      const isCam = mode === 'cam';
+      btnModeCam.classList.toggle('active', isCam);
+      btnModeView.classList.toggle('active', !isCam);
+      panelCam.classList.toggle('active', isCam);
+      panelView.classList.toggle('active', !isCam);
     }
     btnModeCam.addEventListener('click', () => setMode('cam'));
     btnModeView.addEventListener('click', () => setMode('view'));
 
-    // ---------- Shared Helpers ----------
     function makeId() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let id = '';
@@ -266,7 +261,7 @@
           if (camStream) camPeer.call(conn.peer, camStream);
         });
         camPeer.on('call', call => {
-          call.answer(); // receive Viewer talkback audio
+          call.answer();
           call.on('stream', audioStream => {
             const audio = new Audio();
             audio.srcObject = audioStream;
@@ -316,13 +311,30 @@
       lastTap = now;
     });
 
-    // ---------- VIEWER MODE (No Camera Required!) ----------
+    // ---------- VIEWER MODE ----------
     let viewPeer = null, viewConn = null, remoteStream = null;
     let rotation = 0, talkStream = null, mediaRec = null, recChunks = [];
     const viewStatus = document.getElementById('viewStatus');
     const viewDot = document.getElementById('viewDot');
+    const viewerWrap = document.getElementById('viewerWrap');
     const remoteVideo = document.getElementById('remoteVideo');
     const clipList = document.getElementById('clipList');
+
+    function applyVideoTransform() {
+      const rect = viewerWrap.getBoundingClientRect();
+      const isSideways = rotation % 180 !== 0;
+      let scale = 1;
+      if (isSideways && rect.width > 0 && rect.height > 0) {
+        // Fit rotated box cleanly across the container without shrinking to a tiny center box
+        const ratio = Math.max(rect.width / rect.height, rect.height / rect.width);
+        scale = Math.max(1.25, Math.min(ratio, 2.2));
+      }
+      remoteVideo.style.transform = `rotate(${rotation}deg) scale(${scale})`;
+    }
+
+    window.addEventListener('resize', applyVideoTransform);
+    window.addEventListener('orientationchange', () => setTimeout(applyVideoTransform, 200));
+    document.addEventListener('fullscreenchange', () => setTimeout(applyVideoTransform, 150));
 
     document.getElementById('btnConnect').addEventListener('click', () => {
       const targetId = document.getElementById('inputCamId').value.trim().toUpperCase();
@@ -345,6 +357,7 @@
           remoteVideo.srcObject = stream;
           viewDot.className = 'dot live';
           viewStatus.textContent = 'Live stream connected!';
+          applyVideoTransform();
         });
       });
       if (viewPeer.open) connectToCam(targetId);
@@ -371,10 +384,20 @@
     document.getElementById('btnViewSiren').addEventListener('click', () => sendCmd('siren'));
     document.getElementById('btnViewRotate').addEventListener('click', () => {
       rotation = (rotation + 90) % 360;
-      remoteVideo.style.transform = `rotate(${rotation}deg)`;
+      applyVideoTransform();
     });
 
-    // Two-way Talkback (requests mic only when clicked)
+    document.getElementById('btnViewFull').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await (viewerWrap.requestFullscreen || viewerWrap.webkitRequestFullscreen).call(viewerWrap);
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+      setTimeout(applyVideoTransform, 200);
+    });
+
     document.getElementById('btnViewTalk').addEventListener('click', async (e) => {
       if (!viewConn) return;
       if (talkStream) {
@@ -394,7 +417,6 @@
       }
     });
 
-    // Record Clip from Viewer
     document.getElementById('btnViewRec').addEventListener('click', (e) => {
       if (!remoteStream) return;
       if (mediaRec && mediaRec.state === 'recording') {
@@ -408,18 +430,4 @@
       mediaRec.ondataavailable = ev => { if (ev.data.size) recChunks.push(ev.data); };
       mediaRec.onstop = () => {
         const blob = new Blob(recChunks, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const time = new Date().toLocaleTimeString();
-        if (clipList.querySelector('span')) clipList.innerHTML = '';
-        const item = document.createElement('div');
-        item.className = 'clip-item';
-        item.innerHTML = `<span>Clip - ${time}</span><a href="${url}" download="camguard-${Date.now()}.webm">Download</a>`;
-        clipList.prepend(item);
-      };
-      mediaRec.start();
-      e.target.classList.add('on');
-      e.target.textContent = '⏹ Stop Rec';
-    });
-  </script>
-</body>
-</html>
+        const url = URL.createObjectURL
