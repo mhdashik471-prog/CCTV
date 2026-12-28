@@ -349,14 +349,35 @@
         return false;
       }
 
+      function createRecorder(stream, preferLow) {
+        const candidates = [
+          'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4'
+        ];
+        for (const mime of candidates) {
+          if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
+            try {
+              return new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: preferLow ? 450000 : 900000 });
+            } catch (_) {}
+          }
+        }
+        return new MediaRecorder(stream);
+      }
+
       function uploadClipToDrive(blob, label) {
         const { u, p } = getActiveCreds(true);
         if (!u || !p || !blob) return;
+        setStatus('camDot', 'camMsg', 'live', 'Uploading motion clip to Drive...');
         const reader = new FileReader();
         reader.onloadend = async function () {
           const raw = String(reader.result || '');
           const base64 = raw.includes(',') ? raw.split(',')[1] : '';
-          if (!base64) return;
+          if (!base64) {
+            setStatus('camDot', 'camMsg', 'err', 'Clip encode failed.');
+            return;
+          }
           try {
             const res = await fetch(GAS_URL, {
               method: 'POST',
@@ -368,11 +389,20 @@
                 videoBase64: base64
               })
             });
-            const json = await res.json().catch(() => ({}));
-            if (json && json.ok && camConn && camConn.open) {
-              camConn.send({ type: 'clip_uploaded', name: json.name || label, time: new Date().toLocaleTimeString() });
+            const text = await res.text();
+            let json = {};
+            try { json = JSON.parse(text); } catch (_) { json = { ok: false, error: 'Invalid GAS response' }; }
+            if (json && json.ok) {
+              setStatus('camDot', 'camMsg', 'live', 'Uploaded to Drive: ' + (json.name || label));
+              if (camConn && camConn.open) {
+                camConn.send({ type: 'clip_uploaded', name: json.name || label, time: new Date().toLocaleTimeString() });
+              }
+            } else {
+              setStatus('camDot', 'camMsg', 'err', 'Drive upload failed: ' + (json.error || 'Auth/Script error'));
             }
-          } catch (_) {}
+          } catch (_) {
+            setStatus('camDot', 'camMsg', 'err', 'Drive upload network error.');
+          }
         };
         reader.readAsDataURL(blob);
       }
@@ -381,7 +411,7 @@
         const list = document.getElementById('driveClipList');
         if (!list) return;
         if (!Array.isArray(clips) || clips.length === 0) {
-          list.innerHTML = '<span style="font-size:0.8rem;color:var(--muted);">No backup clips in last 36h.</span>';
+          list.innerHTML = '<span style="font-size:0.8rem;color:var(--muted);">Auth failed or no clips in last 36h.</span>';
           return;
         }
         list.innerHTML = '';
@@ -428,14 +458,16 @@
         try {
           const url = GAS_URL + '?user=' + encodeURIComponent(u) + '&pass=' + encodeURIComponent(p);
           const res = await fetch(url);
-          const data = await res.json();
+          const text = await res.text();
+          let data = {};
+          try { data = JSON.parse(text); } catch (_) { data = { ok: false, error: 'Invalid response' }; }
           if (!data || !data.ok) {
-            list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Auth failed or no clips.</span>';
+            list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Auth failed or no clips (' + (data.error || 'check credentials/deploy') + ').</span>';
             return;
           }
           renderDriveClips(data.clips || []);
         } catch (_) {
-          list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Failed to fetch backup list.</span>';
+          list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Auth failed or no clips (network/CORS).</span>';
         }
       }
 
@@ -479,18 +511,20 @@
         if (!camStream || (camAutoRec && camAutoRec.state === 'recording')) return;
         camAutoChunks = [];
         try {
-          const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
-          camAutoRec = new MediaRecorder(camStream, { mimeType: mime, videoBitsPerSecond: lowPower ? 450000 : 900000 });
+          camAutoRec = createRecorder(camStream, lowPower);
           camAutoRec.ondataavailable = e => { if (e.data && e.data.size) camAutoChunks.push(e.data); };
           camAutoRec.onstop = () => {
             const blob = new Blob(camAutoChunks, { type: camAutoRec.mimeType || 'video/webm' });
-            uploadClipToDrive(blob, 'Motion');
             camAutoRec = null;
+            if (blob.size > 0) uploadClipToDrive(blob, 'Motion');
           };
           camAutoRec.start();
+          setStatus('camDot', 'camMsg', 'live', 'Motion recording started...');
           clearTimeout(motionCapTimeout);
           motionCapTimeout = setTimeout(() => stopAutoMotionRec(), MAX_CLIP_MS);
-        } catch (_) {}
+        } catch (e) {
+          setStatus('camDot', 'camMsg', 'err', 'Recorder error: ' + e.message);
+        }
       }
 
       function stopAutoMotionRec() {
@@ -719,6 +753,7 @@
             } else if (data && typeof data === 'object' && data.type === 'motion_alert') {
               triggerBrowserAlert('Motion detected at ' + (data.time || 'now'));
             } else if (data && typeof data === 'object' && data.type === 'clip_uploaded') {
+              setStatus('monDot', 'monMsg', 'live', 'New Drive clip uploaded: ' + (data.name || 'Motion'));
               loadDriveClips(u, p);
             }
           });
@@ -823,10 +858,10 @@
             return;
           }
           chunks = [];
-          rec = new MediaRecorder(monStream);
+          rec = createRecorder(monStream, false);
           rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
           rec.onstop = () => {
-            const blob = new Blob(chunks, { type: 'video/webm' });
+            const blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
             saveClipToList(blob, 'Manual Clip');
           };
           rec.start();
