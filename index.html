@@ -2,414 +2,532 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CamGuard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <title>CamGuard — Camera & Monitor</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <style>
     :root {
-      --bg: #0f172a; --card: #1e293b; --border: #334155;
-      --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
-      --danger: #ef4444; --success: #22c55e; --warning: #eab308;
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --line: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; display: flex; flex-direction: column; align-items: center; }
-    .container { width: 100%; max-width: 720px; }
-    header { text-align: center; margin-bottom: 16px; }
-    header h1 { font-size: 1.45rem; margin-bottom: 4px; }
-    header p { font-size: 0.82rem; color: var(--muted); }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+    body {
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
 
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-radius: 16px;
+      background: var(--surface); border: 1px solid var(--line);
+    }
+    .brand { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.4px; }
+    .os-pill { font-size: 0.75rem; color: var(--muted); background: var(--surface-2); padding: 4px 10px; border-radius: 999px; }
+
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .mode-btn {
-      padding: 14px; border-radius: 12px; border: 2px solid var(--border);
-      background: var(--card); color: var(--text); font-size: 0.95rem; font-weight: 700;
-      cursor: pointer; touch-action: manipulation;
+      padding: 14px 12px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--text); font-size: 0.95rem; font-weight: 700;
+      cursor: pointer; touch-action: manipulation; transition: 0.15s ease;
     }
-    .mode-btn.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.25); }
-
-    .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-    .panel.active { display: block; }
-
-    .auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .auth-grid input {
-      padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 0.95rem;
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(37, 99, 235, 0.28));
+      border-color: var(--accent);
     }
 
-    .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); flex: 0 0 auto; }
-    .dot.live { background: var(--success); }
-    .dot.err { background: var(--danger); }
+    .card {
+      display: none; flex-direction: column; gap: 12px;
+      padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+    }
+    .card.active { display: flex; }
 
-    .video-wrap {
-      position: relative; width: 100%; background: #000; border-radius: 10px;
-      overflow: hidden; aspect-ratio: 16 / 9; margin-bottom: 12px;
-      display: flex; align-items: center; justify-content: center;
+    .creds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .creds input {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text); font-size: 0.95rem; outline: none;
     }
-    .video-wrap:fullscreen, .video-wrap:-webkit-full-screen {
-      width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; margin: 0;
+    .creds input:focus { border-color: var(--accent); }
+
+    .status {
+      display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted);
+      padding: 8px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
     }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; }
+    .dot.live { background: var(--ok); }
+    .dot.err { background: var(--bad); }
+
+    .stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border-radius: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--line);
+    }
+    .stage:fullscreen, .stage:-webkit-full-screen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; border: none; }
+    .stage.sbs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
     video {
-      position: absolute; max-width: none; max-height: none;
-      object-fit: contain; transform-origin: center center; transition: transform 0.2s ease;
+      position: absolute; max-width: none; max-height: none; object-fit: contain;
+      transform-origin: center center; transition: transform 0.2s ease;
     }
+    .stage.sbs video { position: static; width: 100%; height: 100%; transform: none !important; }
+    #sbsClone { display: none; }
+    .stage.sbs #sbsClone { display: block; }
 
-    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
-    button.ctrl {
-      padding: 10px 8px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: var(--text); font-size: 0.85rem; font-weight: 600;
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+    .btn {
+      padding: 12px 10px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--surface-2); color: var(--text); font-size: 0.86rem; font-weight: 700;
       cursor: pointer; touch-action: manipulation;
     }
-    button.ctrl.on { background: var(--primary); border-color: var(--primary); }
-    button.ctrl.danger { background: rgba(239, 68, 68, 0.22); border-color: var(--danger); color: #fca5a5; }
-    button.ctrl.danger.on { background: var(--danger); color: #fff; }
+    .btn.primary { background: var(--accent-2); border-color: var(--accent); }
+    .btn.on { background: var(--accent); color: #06101d; border-color: var(--accent); }
+    .btn.danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
+    .btn.danger.on { background: var(--bad); color: #fff; }
 
-    .clips { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
-    .clips h3 { font-size: 0.9rem; margin-bottom: 8px; color: var(--muted); }
-    .clip-item {
+    .clips { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .clips-title { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+    .clip {
       display: flex; justify-content: space-between; align-items: center;
-      background: var(--bg); padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 0.82rem;
+      padding: 9px 12px; border-radius: 10px; background: var(--bg); font-size: 0.82rem;
     }
-    .clip-item a { color: var(--primary); text-decoration: none; font-weight: 700; }
+    .clip a { color: var(--accent); text-decoration: none; font-weight: 700; }
 
     #blackout {
-      display: none; position: fixed; inset: 0; background: #000; z-index: 9999;
-      color: #475569; align-items: center; justify-content: center; font-size: 0.85rem; user-select: none;
+      display: none; position: fixed; inset: 0; background: #000; z-index: 99999;
+      color: #334155; align-items: center; justify-content: center; font-size: 0.85rem; user-select: none;
     }
     #blackout.show { display: flex; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>CamGuard</h1>
-      <p>Fixed Username &amp; Password login • No-crop orientation fit</p>
-    </header>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">CamGuard</div>
+      <div id="osBadge" class="os-pill">Ready</div>
+    </div>
 
-    <div class="mode-switch">
-      <button type="button" id="btnModeCam" class="mode-btn active" onclick="setMode('cam')">Camera Mode</button>
-      <button type="button" id="btnModeView" class="mode-btn" onclick="setMode('view')">Viewer Mode</button>
+    <div class="modes">
+      <button type="button" id="tabCam" class="mode-btn active">📷 Camera Mode</button>
+      <button type="button" id="tabMonitor" class="mode-btn">🖥️ Monitor Mode</button>
     </div>
 
     <!-- CAMERA MODE -->
-    <div id="panelCam" class="panel active">
-      <div class="auth-grid">
+    <section id="secCam" class="card active">
+      <div class="creds">
         <input id="camUser" type="text" placeholder="Username" autocomplete="username" />
         <input id="camPass" type="password" placeholder="Password" autocomplete="current-password" />
       </div>
-      <div class="status"><span id="camDot" class="dot"></span><span id="camStatus">Enter Username &amp; Password, then Start</span></div>
-      <div class="video-wrap">
+      <div class="status"><span id="camDot" class="dot"></span><span id="camMsg">Enter Username & Password, then Start</span></div>
+      <div class="stage">
         <video id="camVideo" autoplay playsinline muted></video>
       </div>
-      <div class="controls">
-        <button type="button" id="btnStartCam" class="ctrl on" onclick="startCameraMode()">Start</button>
-        <button type="button" id="btnCamFlip" class="ctrl" onclick="handleCamCommand('flip')">Flip Cam</button>
-        <button type="button" id="btnCamFlash" class="ctrl" onclick="handleCamCommand('flash')">Flash</button>
-        <button type="button" id="btnCamPower" class="ctrl" onclick="handleCamCommand('power')">Power Save</button>
-        <button type="button" id="btnCamBlack" class="ctrl" onclick="openBlackout()">Black Screen</button>
-        <button type="button" id="btnCamSiren" class="ctrl danger" onclick="toggleCamSiren(this)">Siren</button>
+      <div class="grid">
+        <button type="button" id="btnStartCam" class="btn primary">▶ Start</button>
+        <button type="button" id="btnCamFlip" class="btn">🔄 Flip</button>
+        <button type="button" id="btnCamFlash" class="btn">🔦 Flash</button>
+        <button type="button" id="btnCamPower" class="btn">🔋 Power Save</button>
+        <button type="button" id="btnCamBlack" class="btn">🌙 Black Screen</button>
+        <button type="button" id="btnCamSiren" class="btn danger">🚨 Siren</button>
       </div>
-    </div>
+    </section>
 
-    <!-- VIEWER MODE -->
-    <div id="panelView" class="panel">
-      <div class="auth-grid">
-        <input id="viewUser" type="text" placeholder="Username" autocomplete="username" />
-        <input id="viewPass" type="password" placeholder="Password" autocomplete="current-password" />
+    <!-- MONITOR MODE -->
+    <section id="secMonitor" class="card">
+      <div class="creds">
+        <input id="monUser" type="text" placeholder="Username" autocomplete="username" />
+        <input id="monPass" type="password" placeholder="Password" autocomplete="current-password" />
       </div>
-      <div class="status"><span id="viewDot" class="dot"></span><span id="viewStatus">Enter same Username &amp; Password to Connect</span></div>
-      <div class="controls" style="grid-template-columns: 1fr;">
-        <button type="button" class="ctrl on" onclick="connectViewerMode()">Connect</button>
+      <div class="status"><span id="monDot" class="dot"></span><span id="monMsg">Enter same Username & Password to Connect</span></div>
+      <button type="button" id="btnConnectMon" class="btn primary">🔗 Connect</button>
+      <div id="monStage" class="stage">
+        <video id="monVideo" autoplay playsinline controls></video>
+        <video id="sbsClone" autoplay playsinline muted></video>
       </div>
-      <div id="viewWrap" class="video-wrap">
-        <video id="remoteVideo" autoplay playsinline controls></video>
-      </div>
-      <div class="controls">
-        <button type="button" id="btnViewTalk" class="ctrl" onclick="toggleTalk(this)">Talk</button>
-        <button type="button" id="btnViewFlip" class="ctrl" onclick="sendCmd('flip')">Flip Cam</button>
-        <button type="button" id="btnViewRotate" class="ctrl" onclick="rotateViewer()">Rotate 90°</button>
-        <button type="button" id="btnViewFull" class="ctrl" onclick="toggleFullscreen()">Fullscreen</button>
-        <button type="button" id="btnViewFlash" class="ctrl" onclick="sendCmd('flash')">Flash</button>
-        <button type="button" id="btnViewPower" class="ctrl" onclick="sendCmd('power')">Power Save</button>
-        <button type="button" id="btnViewRec" class="ctrl danger" onclick="toggleRecord(this)">Record</button>
-        <button type="button" id="btnViewSiren" class="ctrl danger" onclick="sendCmd('siren')">Siren</button>
+      <div class="grid">
+        <button type="button" id="btnMonTalk" class="btn">🎤 Talk</button>
+        <button type="button" id="btnMonFlip" class="btn">🔄 Flip</button>
+        <button type="button" id="btnMonRotate" class="btn">↻ Rotate 90°</button>
+        <button type="button" id="btnMonSBS" class="btn">👓 Split View</button>
+        <button type="button" id="btnMonFull" class="btn">⛶ Fullscreen</button>
+        <button type="button" id="btnMonFlash" class="btn">🔦 Flash</button>
+        <button type="button" id="btnMonPower" class="btn">🔋 Power Save</button>
+        <button type="button" id="btnMonRec" class="btn danger">⏺ Record</button>
+        <button type="button" id="btnMonSiren" class="btn danger">🚨 Siren</button>
       </div>
       <div class="clips">
-        <h3>Recorded Clips</h3>
-        <div id="clipList"><span style="font-size:0.8rem;color:var(--muted);">No clips recorded yet.</span></div>
+        <div class="clips-title">Recorded Clips</div>
+        <div id="clipList"><span style="font-size:0.8rem;color:var(--muted);">No clips yet.</span></div>
       </div>
-    </div>
+    </section>
   </div>
 
-  <div id="blackout" onclick="handleBlackoutTap()">Double-tap anywhere to wake screen</div>
+  <div id="blackout">Double-tap to wake</div>
 
   <script>
-    const savedUser = localStorage.getItem('cg_user') || '';
-    const savedPass = localStorage.getItem('cg_pass') || '';
-    document.getElementById('camUser').value = savedUser;
-    document.getElementById('viewUser').value = savedUser;
-    document.getElementById('camPass').value = savedPass;
-    document.getElementById('viewPass').value = savedPass;
-
-    function syncCreds(u, p) {
-      localStorage.setItem('cg_user', u);
-      localStorage.setItem('cg_pass', p);
-      document.getElementById('camUser').value = u;
-      document.getElementById('viewUser').value = u;
-      document.getElementById('camPass').value = p;
-      document.getElementById('viewPass').value = p;
-    }
-
-    async function deriveChannelId(user, pass) {
-      const raw = 'CG-FIXED-V1:' + user.trim().toLowerCase() + ':' + pass;
-      const buf = new TextEncoder().encode(raw);
-      const hash = await crypto.subtle.digest('SHA-256', buf);
-      const hex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-      return 'cg-' + hex.slice(0, 24);
-    }
-
-    function setMode(mode) {
-      const isCam = mode === 'cam';
-      document.getElementById('btnModeCam').classList.toggle('active', isCam);
-      document.getElementById('btnModeView').classList.toggle('active', !isCam);
-      document.getElementById('panelCam').classList.toggle('active', isCam);
-      document.getElementById('panelView').classList.toggle('active', !isCam);
-      setTimeout(layoutVideo, 100);
-    }
-
-    let sirenCtx = null, sirenOsc = null, sirenGain = null, sirenInterval = null;
-    function toggleSiren(forceState) {
-      const running = !!sirenOsc;
-      const turnOn = typeof forceState === 'boolean' ? forceState : !running;
-      if (turnOn && !running) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        sirenCtx = new AudioCtx();
-        sirenOsc = sirenCtx.createOscillator();
-        sirenGain = sirenCtx.createGain();
-        sirenOsc.type = 'sawtooth';
-        sirenOsc.frequency.value = 600;
-        sirenGain.gain.value = 0.5;
-        sirenOsc.connect(sirenGain).connect(sirenCtx.destination);
-        sirenOsc.start();
-        let high = false;
-        sirenInterval = setInterval(() => {
-          high = !high;
-          if (sirenOsc && sirenCtx) sirenOsc.frequency.setValueAtTime(high ? 1100 : 550, sirenCtx.currentTime);
-        }, 400);
-        return true;
+    (function () {
+      function detectOS() {
+        const ua = navigator.userAgent || '';
+        const label = /android/i.test(ua) ? 'Android Web' : /iphone|ipad|ipod/i.test(ua) ? 'iOS Web' : 'Desktop Web';
+        const el = document.getElementById('osBadge');
+        if (el) el.textContent = label;
       }
-      if (!turnOn && running) {
-        clearInterval(sirenInterval);
-        try { sirenOsc.stop(); sirenCtx.close(); } catch (_) {}
-        sirenOsc = null; sirenCtx = null; sirenInterval = null;
-        return false;
-      }
-      return running;
-    }
-    function toggleCamSiren(btn) { btn.classList.toggle('on', toggleSiren()); }
 
-    let camPeer = null, camStream = null, camConn = null;
-    let facingMode = 'environment', flashOn = false, powerSaveOn = false;
+      function setStatus(dotId, msgId, state, text) {
+        const dot = document.getElementById(dotId);
+        const msg = document.getElementById(msgId);
+        if (dot) dot.className = 'dot' + (state ? ' ' + state : '');
+        if (msg) msg.textContent = text;
+      }
 
-    async function startCameraStream() {
-      if (camStream) camStream.getTracks().forEach(t => t.stop());
-      const camStatus = document.getElementById('camStatus');
-      const camDot = document.getElementById('camDot');
-      try {
-        camStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode,
-            width: { ideal: powerSaveOn ? 640 : 1280 },
-            height: { ideal: powerSaveOn ? 360 : 720 },
-            frameRate: { ideal: powerSaveOn ? 12 : 24 }
-          },
-          audio: !powerSaveOn
-        });
-        document.getElementById('camVideo').srcObject = camStream;
-        camDot.className = 'dot live';
-        camStatus.textContent = powerSaveOn ? 'Active (Power Save)' : 'Active (HD)';
-      } catch (err) {
-        camDot.className = 'dot err';
-        camStatus.textContent = 'Camera error: ' + err.message;
-      }
-    }
-
-    async function startCameraMode() {
-      const u = document.getElementById('camUser').value.trim();
-      const p = document.getElementById('camPass').value;
-      const camStatus = document.getElementById('camStatus');
-      const camDot = document.getElementById('camDot');
-      if (!u || !p) {
-        camStatus.textContent = 'Username and Password required.';
-        camDot.className = 'dot err';
-        return;
-      }
-      syncCreds(u, p);
-      await startCameraStream();
-      if (typeof Peer === 'undefined') {
-        camStatus.textContent = 'PeerJS loading / No internet.';
-        camDot.className = 'dot err';
-        return;
-      }
-      const channelId = await deriveChannelId(u, p);
-      if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
-      camPeer = new Peer(channelId);
-      camPeer.on('open', () => {
-        camStatus.textContent = 'Online as "' + u + '". Waiting for Viewer Mode...';
-        camDot.className = 'dot live';
+      window.addEventListener('error', function (e) {
+        const text = 'Safe guard: ' + ((e && e.message) ? e.message : 'Script error');
+        setStatus('camDot', 'camMsg', 'err', text);
+        setStatus('monDot', 'monMsg', 'err', text);
       });
-      camPeer.on('connection', conn => {
-        camConn = conn;
-        camStatus.textContent = 'Viewer Mode connected!';
-        conn.on('data', handleCamCommand);
-        if (camStream) camPeer.call(conn.peer, camStream);
-      });
-      camPeer.on('call', call => {
-        call.answer();
-        call.on('stream', audioStream => {
-          const audio = new Audio();
-          audio.srcObject = audioStream;
-          audio.play().catch(() => {});
-        });
-      });
-      camPeer.on('error', e => {
-        camStatus.textContent = e.type === 'unavailable-id'
-          ? 'Already active on another device.'
-          : 'Error: ' + e.type;
-        camDot.className = 'dot err';
-      });
-    }
 
-    async function handleCamCommand(cmd) {
-      if (cmd === 'flip') {
-        facingMode = facingMode === 'environment' ? 'user' : 'environment';
-        await startCameraStream();
-        if (camConn && camStream) camPeer.call(camConn.peer, camStream);
-      } else if (cmd === 'flash') {
-        const track = camStream && camStream.getVideoTracks()[0];
-        if (track && track.getCapabilities && track.getCapabilities().torch) {
-          flashOn = !flashOn;
-          await track.applyConstraints({ advanced: [{ torch: flashOn }] });
+      function storageGet(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }
+      function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+
+      function initCreds() {
+        const u = storageGet('cg_u');
+        const p = storageGet('cg_p');
+        ['camUser', 'monUser'].forEach(id => { const el = document.getElementById(id); if (el) el.value = u; });
+        ['camPass', 'monPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p; });
+      }
+
+      function syncCreds(u, p) {
+        storageSet('cg_u', u);
+        storageSet('cg_p', p);
+        ['camUser', 'monUser'].forEach(id => { const el = document.getElementById(id); if (el) el.value = u; });
+        ['camPass', 'monPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p; });
+      }
+
+      function fnvHash(str) {
+        let h1 = 0x811c9dc5, h2 = 0x01000193;
+        for (let i = 0; i < str.length; i++) {
+          const c = str.charCodeAt(i);
+          h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+          h2 ^= c; h2 = Math.imul(h2, 0x85ebca6b);
         }
-      } else if (cmd === 'power') {
-        powerSaveOn = !powerSaveOn;
-        await startCameraStream();
-        if (camConn && camStream) camPeer.call(camConn.peer, camStream);
-      } else if (cmd === 'siren') {
-        toggleSiren();
+        return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
       }
-    }
 
-    let lastTap = 0;
-    function openBlackout() { document.getElementById('blackout').classList.add('show'); }
-    function handleBlackoutTap() {
-      const now = Date.now();
-      if (now - lastTap < 350) document.getElementById('blackout').classList.remove('show');
-      lastTap = now;
-    }
-
-    let viewPeer = null, viewConn = null, remoteStream = null;
-    let rotation = 0, talkStream = null, mediaRec = null, recChunks = [];
-
-    function layoutVideo() {
-      const wrap = document.getElementById('viewWrap');
-      const vid = document.getElementById('remoteVideo');
-      if (!wrap || !vid) return;
-      const boxW = wrap.clientWidth;
-      const boxH = wrap.clientHeight;
-      if (!boxW || !boxH) return;
-
-      const isSideways = rotation % 180 !== 0;
-      const vidRatio = (vid.videoWidth && vid.videoHeight) ? (vid.videoWidth / vid.videoHeight) : (16 / 9);
-      const effRatio = isSideways ? (1 / vidRatio) : vidRatio;
-
-      let targetW, targetH;
-      if (boxW / boxH > effRatio) {
-        targetH = boxH;
-        targetW = boxH * effRatio;
-      } else {
-        targetW = boxW;
-        targetH = boxW / effRatio;
-      }
-      vid.style.width = targetW + 'px';
-      vid.style.height = targetH + 'px';
-      vid.style.transform = 'rotate(' + rotation + 'deg)';
-    }
-
-    window.addEventListener('resize', layoutVideo);
-    window.addEventListener('orientationchange', () => setTimeout(layoutVideo, 250));
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) {
-        try { screen.orientation.unlock(); } catch (_) {}
-      }
-      setTimeout(layoutVideo, 250);
-    });
-
-    async function connectViewerMode() {
-      const u = document.getElementById('viewUser').value.trim();
-      const p = document.getElementById('viewPass').value;
-      const viewStatus = document.getElementById('viewStatus');
-      const viewDot = document.getElementById('viewDot');
-      if (!u || !p) {
-        viewStatus.textContent = 'Username and Password required.';
-        viewDot.className = 'dot err';
-        return;
-      }
-      syncCreds(u, p);
-      if (typeof Peer === 'undefined') {
-        viewStatus.textContent = 'PeerJS loading / No internet.';
-        viewDot.className = 'dot err';
-        return;
-      }
-      const targetId = await deriveChannelId(u, p);
-      if (viewPeer) { try { viewPeer.destroy(); } catch (_) {} viewPeer = null; }
-      viewPeer = new Peer();
-      viewStatus.textContent = 'Connecting to "' + u + '"...';
-
-      viewPeer.on('open', () => {
-        viewConn = viewPeer.connect(targetId);
-        viewConn.on('open', () => { viewStatus.textContent = 'Connected! Waiting for video...'; });
-        viewConn.on('error', () => { viewStatus.textContent = 'Connection failed.'; viewDot.className = 'dot err'; });
-      });
-
-      viewPeer.on('call', call => {
-        call.answer();
-        call.on('stream', stream => {
-          remoteStream = stream;
-          const vid = document.getElementById('remoteVideo');
-          vid.srcObject = stream;
-          vid.onloadedmetadata = layoutVideo;
-          viewDot.className = 'dot live';
-          viewStatus.textContent = 'Live stream connected!';
-          layoutVideo();
-        });
-      });
-
-      viewPeer.on('error', e => {
-        viewStatus.textContent = 'Error: ' + e.type;
-        viewDot.className = 'dot err';
-      });
-    }
-
-    function sendCmd(cmd) { if (viewConn && viewConn.open) viewConn.send(cmd); }
-
-    function rotateViewer() {
-      rotation = (rotation + 90) % 360;
-      layoutVideo();
-    }
-
-    async function toggleFullscreen() {
-      const wrap = document.getElementById('viewWrap');
-      try {
-        if (!document.fullscreenElement) {
-          await (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
-          if (screen.orientation && screen.orientation.lock) {
-            try { await screen.orientation.lock('landscape'); } catch (_) {}
+      async function channelIdFromCreds(u, p) {
+        const input = 'CG-V3:' + u.trim().toLowerCase() + ':' + p;
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+            const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            return 'cg-' + hex.slice(0, 24);
           }
-        } else {
-          await document.exitFullscreen();
-        }
-      } catch (_) {}
-      setTimeout(layoutVideo, 250);
-    }
+        } catch (_) {}
+        return 'cg-' + fnvHash(input) + fnvHash(input.split('').reverse().join(''));
+      }
 
-    async function toggleTalk(btn
+      function switchMode(mode) {
+        const isCam = mode === 'cam';
+        const tabCam = document.getElementById('tabCam');
+        const tabMon = document.getElementById('tabMonitor');
+        const secCam = document.getElementById('secCam');
+        const secMon = document.getElementById('secMonitor');
+        if (tabCam) tabCam.classList.toggle('active', isCam);
+        if (tabMon) tabMon.classList.toggle('active', !isCam);
+        if (secCam) secCam.classList.toggle('active', isCam);
+        if (secMon) secMon.classList.toggle('active', !isCam);
+        setTimeout(layoutMonitor, 80);
+      }
+
+      // Siren
+      let sirenCtx = null, sirenOsc = null, sirenTimer = null;
+      function toggleSiren(force) {
+        const active = !!sirenOsc;
+        const on = typeof force === 'boolean' ? force : !active;
+        if (on && !active) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return false;
+          sirenCtx = new AC();
+          sirenOsc = sirenCtx.createOscillator();
+          const gain = sirenCtx.createGain();
+          sirenOsc.type = 'sawtooth';
+          sirenOsc.frequency.value = 600;
+          gain.gain.value = 0.45;
+          sirenOsc.connect(gain).connect(sirenCtx.destination);
+          sirenOsc.start();
+          let hi = false;
+          sirenTimer = setInterval(() => {
+            hi = !hi;
+            if (sirenOsc && sirenCtx) sirenOsc.frequency.setValueAtTime(hi ? 1100 : 550, sirenCtx.currentTime);
+          }, 400);
+          return true;
+        }
+        if (!on && active) {
+          clearInterval(sirenTimer);
+          try { sirenOsc.stop(); sirenCtx.close(); } catch (_) {}
+          sirenOsc = null; sirenCtx = null; sirenTimer = null;
+          return false;
+        }
+        return active;
+      }
+
+      // Camera Mode
+      let camPeer = null, camStream = null, camConn = null;
+      let facing = 'environment', torchOn = false, lowPower = false;
+
+      async function openCamMedia() {
+        if (camStream) camStream.getTracks().forEach(t => t.stop());
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: facing,
+              width: { ideal: lowPower ? 640 : 1280 },
+              height: { ideal: lowPower ? 360 : 720 },
+              frameRate: { ideal: lowPower ? 12 : 24 }
+            },
+            audio: !lowPower
+          });
+          document.getElementById('camVideo').srcObject = camStream;
+          setStatus('camDot', 'camMsg', 'live', lowPower ? 'Camera Active (Power Save)' : 'Camera Active (HD)');
+        } catch (e) {
+          setStatus('camDot', 'camMsg', 'err', 'Camera error: ' + e.message);
+        }
+      }
+
+      async function startCam() {
+        const u = (document.getElementById('camUser').value || '').trim();
+        const p = document.getElementById('camPass').value || '';
+        if (!u || !p) { setStatus('camDot', 'camMsg', 'err', 'Enter Username & Password.'); return; }
+        syncCreds(u, p);
+        await openCamMedia();
+        if (typeof window.Peer === 'undefined') {
+          setStatus('camDot', 'camMsg', 'err', 'PeerJS blocked/offline. Local camera only.');
+          return;
+        }
+        const id = await channelIdFromCreds(u, p);
+        if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
+        camPeer = new Peer(id);
+        camPeer.on('open', () => setStatus('camDot', 'camMsg', 'live', 'Online as "' + u + '". Waiting for Monitor...'));
+        camPeer.on('connection', conn => {
+          camConn = conn;
+          setStatus('camDot', 'camMsg', 'live', 'Monitor connected!');
+          conn.on('data', camCmd);
+          if (camStream) camPeer.call(conn.peer, camStream);
+        });
+        camPeer.on('call', call => {
+          call.answer();
+          call.on('stream', s => { const a = new Audio(); a.srcObject = s; a.play().catch(() => {}); });
+        });
+        camPeer.on('error', e => setStatus('camDot', 'camMsg', 'err', 'Peer error: ' + e.type));
+      }
+
+      async function camCmd(cmd) {
+        if (cmd === 'flip') {
+          facing = facing === 'environment' ? 'user' : 'environment';
+          await openCamMedia();
+          if (camConn && camStream) camPeer.call(camConn.peer, camStream);
+        } else if (cmd === 'flash') {
+          const track = camStream && camStream.getVideoTracks()[0];
+          if (track && track.getCapabilities && track.getCapabilities().torch) {
+            torchOn = !torchOn;
+            await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+          }
+        } else if (cmd === 'power') {
+          lowPower = !lowPower;
+          await openCamMedia();
+          if (camConn && camStream) camPeer.call(camConn.peer, camStream);
+        } else if (cmd === 'siren') {
+          toggleSiren();
+        }
+      }
+
+      // Monitor Mode
+      let monPeer = null, monConn = null, monStream = null;
+      let rot = 0, sbs = false, talkStream = null, rec = null, chunks = [];
+
+      function layoutMonitor() {
+        const stage = document.getElementById('monStage');
+        const vid = document.getElementById('monVideo');
+        if (!stage || !vid) return;
+        if (sbs) { vid.style.width = ''; vid.style.height = ''; vid.style.transform = ''; return; }
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) return;
+        const sideways = rot % 180 !== 0;
+        const ratio = (vid.videoWidth && vid.videoHeight) ? (vid.videoWidth / vid.videoHeight) : (16 / 9);
+        const eff = sideways ? (1 / ratio) : ratio;
+        let tw, th;
+        if (w / h > eff) { th = h; tw = h * eff; } else { tw = w; th = w / eff; }
+        vid.style.width = tw + 'px';
+        vid.style.height = th + 'px';
+        vid.style.transform = 'rotate(' + rot + 'deg)';
+      }
+
+      async function connectMonitor() {
+        const u = (document.getElementById('monUser').value || '').trim();
+        const p = document.getElementById('monPass').value || '';
+        if (!u || !p) { setStatus('monDot', 'monMsg', 'err', 'Enter Username & Password.'); return; }
+        syncCreds(u, p);
+        if (typeof window.Peer === 'undefined') {
+          setStatus('monDot', 'monMsg', 'err', 'PeerJS blocked/offline. Check internet/DNS.');
+          return;
+        }
+        const target = await channelIdFromCreds(u, p);
+        if (monPeer) { try { monPeer.destroy(); } catch (_) {} monPeer = null; }
+        monPeer = new Peer();
+        setStatus('monDot', 'monMsg', '', 'Connecting as "' + u + '"...');
+        monPeer.on('open', () => {
+          monConn = monPeer.connect(target);
+          monConn.on('open', () => setStatus('monDot', 'monMsg', '', 'Connected! Waiting for video...'));
+          monConn.on('error', () => setStatus('monDot', 'monMsg', 'err', 'Connection failed.'));
+        });
+        monPeer.on('call', call => {
+          call.answer();
+          call.on('stream', s => {
+            monStream = s;
+            const vid = document.getElementById('monVideo');
+            const clone = document.getElementById('sbsClone');
+            vid.srcObject = s;
+            clone.srcObject = s;
+            vid.onloadedmetadata = layoutMonitor;
+            setStatus('monDot', 'monMsg', 'live', 'Live stream connected!');
+            layoutMonitor();
+          });
+        });
+        monPeer.on('error', e => setStatus('monDot', 'monMsg', 'err', 'Peer error: ' + e.type));
+      }
+
+      function sendMon(cmd) { if (monConn && monConn.open) monConn.send(cmd); }
+
+      function bindEvents() {
+        initCreds();
+        detectOS();
+
+        document.getElementById('tabCam').addEventListener('click', () => switchMode('cam'));
+        document.getElementById('tabMonitor').addEventListener('click', () => switchMode('monitor'));
+
+        document.getElementById('btnStartCam').addEventListener('click', startCam);
+        document.getElementById('btnCamFlip').addEventListener('click', () => camCmd('flip'));
+        document.getElementById('btnCamFlash').addEventListener('click', () => camCmd('flash'));
+        document.getElementById('btnCamPower').addEventListener('click', () => camCmd('power'));
+        document.getElementById('btnCamBlack').addEventListener('click', () => document.getElementById('blackout').classList.add('show'));
+        document.getElementById('btnCamSiren').addEventListener('click', function () { this.classList.toggle('on', toggleSiren()); });
+
+        let lastTap = 0;
+        document.getElementById('blackout').addEventListener('click', function () {
+          const now = Date.now();
+          if (now - lastTap < 350) this.classList.remove('show');
+          lastTap = now;
+        });
+
+        document.getElementById('btnConnectMon').addEventListener('click', connectMonitor);
+        document.getElementById('btnMonFlip').addEventListener('click', () => sendMon('flip'));
+        document.getElementById('btnMonFlash').addEventListener('click', () => sendMon('flash'));
+        document.getElementById('btnMonPower').addEventListener('click', () => sendMon('power'));
+        document.getElementById('btnMonSiren').addEventListener('click', () => sendMon('siren'));
+
+        document.getElementById('btnMonRotate').addEventListener('click', () => {
+          rot = (rot + 90) % 360;
+          layoutMonitor();
+        });
+
+        document.getElementById('btnMonSBS').addEventListener('click', function () {
+          sbs = !sbs;
+          document.getElementById('monStage').classList.toggle('sbs', sbs);
+          this.classList.toggle('on', sbs);
+          layoutMonitor();
+        });
+
+        document.getElementById('btnMonFull').addEventListener('click', async () => {
+          const stage = document.getElementById('monStage');
+          try {
+            if (!document.fullscreenElement) {
+              await (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage);
+              if (screen.orientation && screen.orientation.lock) {
+                try { await screen.orientation.lock('landscape'); } catch (_) {}
+              }
+            } else {
+              await document.exitFullscreen();
+            }
+          } catch (_) {}
+          setTimeout(layoutMonitor, 250);
+        });
+
+        document.getElementById('btnMonTalk').addEventListener('click', async function () {
+          if (!monConn || !monConn.open) { setStatus('monDot', 'monMsg', 'err', 'Connect first.'); return; }
+          if (talkStream) {
+            talkStream.getTracks().forEach(t => t.stop());
+            talkStream = null;
+            this.classList.remove('on');
+            this.textContent = '🎤 Talk';
+            return;
+          }
+          try {
+            talkStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            monPeer.call(monConn.peer, talkStream);
+            this.classList.add('on');
+            this.textContent = '🛑 Stop';
+          } catch (_) {
+            setStatus('monDot', 'monMsg', 'err', 'Mic unavailable.');
+          }
+        });
+
+        document.getElementById('btnMonRec').addEventListener('click', function () {
+          if (!monStream) { setStatus('monDot', 'monMsg', 'err', 'No live video to record.'); return; }
+          if (rec && rec.state === 'recording') {
+            rec.stop();
+            this.classList.remove('on');
+            this.textContent = '⏺ Record';
+            return;
+          }
+          chunks = [];
+          rec = new MediaRecorder(monStream);
+          rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+          rec.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const list = document.getElementById('clipList');
+            if (list.querySelector('span')) list.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = 'clip';
+            div.innerHTML = '<span>Clip - ' + new Date().toLocaleTimeString() + '</span><a href="' + url + '" download="camguard-' + Date.now() + '.webm">Download</a>';
+            list.prepend(div);
+          };
+          rec.start();
+          this.classList.add('on');
+          this.textContent = '⏹ Stop';
+        });
+
+        window.addEventListener('resize', layoutMonitor);
+        window.addEventListener('orientationchange', () => setTimeout(layoutMonitor, 250));
+        document.addEventListener('fullscreenchange', () => {
+          if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) {
+            try { screen.orientation.unlock(); } catch (_) {}
+          }
+          setTimeout(layoutMonitor, 250);
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindEvents);
+      } else {
+        bindEvents();
+      }
+    })();
+  </script>
+</body>
+</html>
