@@ -80,13 +80,15 @@
       border-radius: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center;
       border: 1px solid var(--line);
     }
-    .stage:fullscreen, .stage:-webkit-full-screen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; border: none; }
+    .stage:fullscreen, .stage:-webkit-full-screen {
+      width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; border: none;
+    }
     .stage.sbs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
     video {
-      position: absolute; max-width: none; max-height: none; object-fit: contain;
+      width: 100%; height: 100%; object-fit: cover;
       transform-origin: center center; transition: transform 0.2s ease;
     }
-    .stage.sbs video { position: static; width: 100%; height: 100%; transform: none !important; }
+    .stage.sbs video { width: 100%; height: 100%; transform: none !important; }
     #sbsClone { display: none; }
     .stage.sbs #sbsClone { display: block; }
 
@@ -117,7 +119,7 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="appRoot" class="app">
     <div class="topbar">
       <div class="brand">CamGuard</div>
       <div id="osBadge" class="os-pill">Ready</div>
@@ -135,16 +137,14 @@
         <input id="camPass" type="password" placeholder="Password" autocomplete="current-password" />
       </div>
       <div class="status"><span id="camDot" class="dot"></span><span id="camMsg">Enter Username & Password, then Start</span></div>
-      <div class="stage">
+      <div id="camStage" class="stage">
         <video id="camVideo" autoplay playsinline muted></video>
       </div>
       <div class="grid">
         <button type="button" id="btnStartCam" class="btn primary">▶ Start</button>
-        <button type="button" id="btnCamFlip" class="btn">🔄 Flip</button>
-        <button type="button" id="btnCamFlash" class="btn">🔦 Flash</button>
-        <button type="button" id="btnCamPower" class="btn">🔋 Power Save</button>
+        <button type="button" id="btnStopCam" class="btn danger">⏹ Stop</button>
         <button type="button" id="btnCamBlack" class="btn">🌙 Black Screen</button>
-        <button type="button" id="btnCamSiren" class="btn danger">🚨 Siren</button>
+        <button type="button" id="btnCamPower" class="btn">🔋 Power Save</button>
       </div>
     </section>
 
@@ -162,14 +162,11 @@
       </div>
       <div class="grid">
         <button type="button" id="btnMonTalk" class="btn">🎤 Talk</button>
-        <button type="button" id="btnMonFlip" class="btn">🔄 Flip</button>
         <button type="button" id="btnMonRotate" class="btn">↻ Rotate 90°</button>
         <button type="button" id="btnMonSBS" class="btn">👓 Split View</button>
         <button type="button" id="btnMonFull" class="btn">⛶ Fullscreen</button>
-        <button type="button" id="btnMonFlash" class="btn">🔦 Flash</button>
         <button type="button" id="btnMonPower" class="btn">🔋 Power Save</button>
         <button type="button" id="btnMonRec" class="btn danger">⏺ Record</button>
-        <button type="button" id="btnMonSiren" class="btn danger">🚨 Siren</button>
       </div>
       <div class="clips">
         <div class="clips-title">Recorded Clips</div>
@@ -230,7 +227,7 @@
       }
 
       async function channelIdFromCreds(u, p) {
-        const input = 'CG-V3:' + u.trim().toLowerCase() + ':' + p;
+        const input = 'CG-V4:' + u.trim().toLowerCase() + ':' + p;
         try {
           if (window.crypto && window.crypto.subtle) {
             const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
@@ -241,61 +238,43 @@
         return 'cg-' + fnvHash(input) + fnvHash(input.split('').reverse().join(''));
       }
 
-      function switchMode(mode) {
-        const isCam = mode === 'cam';
-        const tabCam = document.getElementById('tabCam');
-        const tabMon = document.getElementById('tabMonitor');
-        const secCam = document.getElementById('secCam');
-        const secMon = document.getElementById('secMonitor');
-        if (tabCam) tabCam.classList.toggle('active', isCam);
-        if (tabMon) tabMon.classList.toggle('active', !isCam);
-        if (secCam) secCam.classList.toggle('active', isCam);
-        if (secMon) secMon.classList.toggle('active', !isCam);
-        setTimeout(layoutMonitor, 80);
+      async function enterFullscreenEl(el) {
+        if (!el || document.fullscreenElement) return;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req) return;
+        try { await req.call(el); } catch (_) {}
       }
 
-      // Siren
-      let sirenCtx = null, sirenOsc = null, sirenTimer = null;
-      function toggleSiren(force) {
-        const active = !!sirenOsc;
-        const on = typeof force === 'boolean' ? force : !active;
-        if (on && !active) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return false;
-          sirenCtx = new AC();
-          sirenOsc = sirenCtx.createOscillator();
-          const gain = sirenCtx.createGain();
-          sirenOsc.type = 'sawtooth';
-          sirenOsc.frequency.value = 600;
-          gain.gain.value = 0.45;
-          sirenOsc.connect(gain).connect(sirenCtx.destination);
-          sirenOsc.start();
-          let hi = false;
-          sirenTimer = setInterval(() => {
-            hi = !hi;
-            if (sirenOsc && sirenCtx) sirenOsc.frequency.setValueAtTime(hi ? 1100 : 550, sirenCtx.currentTime);
-          }, 400);
-          return true;
+      async function exitFullscreenEl() {
+        if (!document.fullscreenElement) return;
+        try { await document.exitFullscreen(); } catch (_) {}
+      }
+
+      async function switchMode(mode) {
+        const isCam = mode === 'cam';
+        document.getElementById('tabCam').classList.toggle('active', isCam);
+        document.getElementById('tabMonitor').classList.toggle('active', !isCam);
+        document.getElementById('secCam').classList.toggle('active', isCam);
+        document.getElementById('secMonitor').classList.toggle('active', !isCam);
+
+        if (isCam) {
+          await enterFullscreenEl(document.documentElement);
+        } else {
+          await exitFullscreenEl();
+          setTimeout(layoutMonitor, 100);
         }
-        if (!on && active) {
-          clearInterval(sirenTimer);
-          try { sirenOsc.stop(); sirenCtx.close(); } catch (_) {}
-          sirenOsc = null; sirenCtx = null; sirenTimer = null;
-          return false;
-        }
-        return active;
       }
 
       // Camera Mode
       let camPeer = null, camStream = null, camConn = null;
-      let facing = 'environment', torchOn = false, lowPower = false;
+      let lowPower = false;
 
       async function openCamMedia() {
         if (camStream) camStream.getTracks().forEach(t => t.stop());
         try {
           camStream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: facing,
+              facingMode: 'environment',
               width: { ideal: lowPower ? 640 : 1280 },
               height: { ideal: lowPower ? 360 : 720 },
               frameRate: { ideal: lowPower ? 12 : 24 }
@@ -314,6 +293,7 @@
         const p = document.getElementById('camPass').value || '';
         if (!u || !p) { setStatus('camDot', 'camMsg', 'err', 'Enter Username & Password.'); return; }
         syncCreds(u, p);
+        await enterFullscreenEl(document.documentElement);
         await openCamMedia();
         if (typeof window.Peer === 'undefined') {
           setStatus('camDot', 'camMsg', 'err', 'PeerJS blocked/offline. Local camera only.');
@@ -336,23 +316,21 @@
         camPeer.on('error', e => setStatus('camDot', 'camMsg', 'err', 'Peer error: ' + e.type));
       }
 
+      function stopCam() {
+        if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+        if (camConn) { try { camConn.close(); } catch (_) {} camConn = null; }
+        if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
+        const vid = document.getElementById('camVideo');
+        if (vid) vid.srcObject = null;
+        setStatus('camDot', 'camMsg', '', 'Camera stopped');
+      }
+
       async function camCmd(cmd) {
-        if (cmd === 'flip') {
-          facing = facing === 'environment' ? 'user' : 'environment';
-          await openCamMedia();
-          if (camConn && camStream) camPeer.call(camConn.peer, camStream);
-        } else if (cmd === 'flash') {
-          const track = camStream && camStream.getVideoTracks()[0];
-          if (track && track.getCapabilities && track.getCapabilities().torch) {
-            torchOn = !torchOn;
-            await track.applyConstraints({ advanced: [{ torch: torchOn }] });
-          }
-        } else if (cmd === 'power') {
+        if (cmd === 'power') {
           lowPower = !lowPower;
+          document.getElementById('btnCamPower').classList.toggle('on', lowPower);
           await openCamMedia();
           if (camConn && camStream) camPeer.call(camConn.peer, camStream);
-        } else if (cmd === 'siren') {
-          toggleSiren();
         }
       }
 
@@ -360,21 +338,21 @@
       let monPeer = null, monConn = null, monStream = null;
       let rot = 0, sbs = false, talkStream = null, rec = null, chunks = [];
 
+      // Fill the entire stage when rotated 90/270 deg
       function layoutMonitor() {
         const stage = document.getElementById('monStage');
         const vid = document.getElementById('monVideo');
         if (!stage || !vid) return;
-        if (sbs) { vid.style.width = ''; vid.style.height = ''; vid.style.transform = ''; return; }
-        const w = stage.clientWidth, h = stage.clientHeight;
+        if (sbs) {
+          vid.style.transform = 'none';
+          return;
+        }
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
         if (!w || !h) return;
         const sideways = rot % 180 !== 0;
-        const ratio = (vid.videoWidth && vid.videoHeight) ? (vid.videoWidth / vid.videoHeight) : (16 / 9);
-        const eff = sideways ? (1 / ratio) : ratio;
-        let tw, th;
-        if (w / h > eff) { th = h; tw = h * eff; } else { tw = w; th = w / eff; }
-        vid.style.width = tw + 'px';
-        vid.style.height = th + 'px';
-        vid.style.transform = 'rotate(' + rot + 'deg)';
+        const fillScale = sideways ? Math.max(w / h, h / w) : 1;
+        vid.style.transform = 'rotate(' + rot + 'deg) scale(' + fillScale.toFixed(3) + ')';
       }
 
       async function connectMonitor() {
@@ -403,7 +381,6 @@
             const clone = document.getElementById('sbsClone');
             vid.srcObject = s;
             clone.srcObject = s;
-            vid.onloadedmetadata = layoutMonitor;
             setStatus('monDot', 'monMsg', 'live', 'Live stream connected!');
             layoutMonitor();
           });
@@ -421,11 +398,9 @@
         document.getElementById('tabMonitor').addEventListener('click', () => switchMode('monitor'));
 
         document.getElementById('btnStartCam').addEventListener('click', startCam);
-        document.getElementById('btnCamFlip').addEventListener('click', () => camCmd('flip'));
-        document.getElementById('btnCamFlash').addEventListener('click', () => camCmd('flash'));
-        document.getElementById('btnCamPower').addEventListener('click', () => camCmd('power'));
+        document.getElementById('btnStopCam').addEventListener('click', stopCam);
         document.getElementById('btnCamBlack').addEventListener('click', () => document.getElementById('blackout').classList.add('show'));
-        document.getElementById('btnCamSiren').addEventListener('click', function () { this.classList.toggle('on', toggleSiren()); });
+        document.getElementById('btnCamPower').addEventListener('click', () => camCmd('power'));
 
         let lastTap = 0;
         document.getElementById('blackout').addEventListener('click', function () {
@@ -435,10 +410,10 @@
         });
 
         document.getElementById('btnConnectMon').addEventListener('click', connectMonitor);
-        document.getElementById('btnMonFlip').addEventListener('click', () => sendMon('flip'));
-        document.getElementById('btnMonFlash').addEventListener('click', () => sendMon('flash'));
-        document.getElementById('btnMonPower').addEventListener('click', () => sendMon('power'));
-        document.getElementById('btnMonSiren').addEventListener('click', () => sendMon('siren'));
+        document.getElementById('btnMonPower').addEventListener('click', () => {
+          sendMon('power');
+          document.getElementById('btnMonPower').classList.toggle('on');
+        });
 
         document.getElementById('btnMonRotate').addEventListener('click', () => {
           rot = (rot + 90) % 360;
@@ -454,17 +429,9 @@
 
         document.getElementById('btnMonFull').addEventListener('click', async () => {
           const stage = document.getElementById('monStage');
-          try {
-            if (!document.fullscreenElement) {
-              await (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage);
-              if (screen.orientation && screen.orientation.lock) {
-                try { await screen.orientation.lock('landscape'); } catch (_) {}
-              }
-            } else {
-              await document.exitFullscreen();
-            }
-          } catch (_) {}
-          setTimeout(layoutMonitor, 250);
+          if (!document.fullscreenElement) await enterFullscreenEl(stage);
+          else await exitFullscreenEl();
+          setTimeout(layoutMonitor, 200);
         });
 
         document.getElementById('btnMonTalk').addEventListener('click', async function () {
@@ -514,12 +481,7 @@
 
         window.addEventListener('resize', layoutMonitor);
         window.addEventListener('orientationchange', () => setTimeout(layoutMonitor, 250));
-        document.addEventListener('fullscreenchange', () => {
-          if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) {
-            try { screen.orientation.unlock(); } catch (_) {}
-          }
-          setTimeout(layoutMonitor, 250);
-        });
+        document.addEventListener('fullscreenchange', () => setTimeout(layoutMonitor, 200));
       }
 
       if (document.readyState === 'loading') {
