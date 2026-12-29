@@ -1108,8 +1108,8 @@
 
         <div class="card" style="margin-top: 12px;">
           <div class="card-header">
-            <div class="card-title">Status &amp; Backup</div>
-            <span id="camUploadBadge" class="badge">Drive: Idle</span>
+            <div class="card-title">Status &amp; Storage</div>
+            <span id="camTgBadge" class="badge">Telegram: Off</span>
           </div>
           <div class="meta-grid">
             <div class="meta-item">
@@ -1125,8 +1125,16 @@
               <span class="meta-val" id="camWakeText">Off</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Last Backup</span>
-              <span class="meta-val" id="camUploadDetail">No uploads yet</span>
+              <span class="meta-label">6h Local Buffer</span>
+              <span class="meta-val" id="camRingText">Off</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Audio / Mic</span>
+              <span class="meta-val" id="camMicText">—</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Telegram Alerts</span>
+              <span class="meta-val" id="camTgText">Not set</span>
             </div>
           </div>
           <div style="margin-top: 10px;">
@@ -1160,7 +1168,6 @@
               <span class="hud-pill" id="monClock">--:--:--</span>
               <span class="hud-pill" id="monRotBadge">0°</span>
               <span class="hud-pill hidden" id="monCamBatBadge">🔋 --%</span>
-              <span class="hud-pill hidden" id="monDriveSyncBadge">Drive: Idle</span>
             </div>
           </div>
 
@@ -1178,32 +1185,56 @@
           </div>
         </div>
 
-        <div class="split-panels" style="margin-top: 12px;">
-          <!-- Google Drive 36h Backup Clips -->
-          <section class="card" aria-label="Drive Backup Clips">
-            <div class="card-header">
-              <div class="card-title">☁️ Drive Clips (36h)</div>
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span id="driveListStatusBadge" class="badge">Idle</span>
-                <button type="button" id="refreshDriveBtn" class="btn btn-sm btn-primary">↻ Load</button>
-              </div>
+        <!-- 6-Hour Continuous Rolling Playback (From Camera Local Storage) -->
+        <section class="card" style="margin-top: 12px;" aria-label="6-Hour Continuous Playback">
+          <div class="card-header">
+            <div class="card-title">⏪ 6-Hour Playback (Audio + Video)</div>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span id="historyStatusBadge" class="badge">0 segs</span>
+              <button type="button" id="historyAutoBtn" class="btn btn-sm active-ok" title="Auto-play next segment">Auto-Play: ON</button>
+              <button type="button" id="refreshHistoryBtn" class="btn btn-sm btn-primary">↻ Load 6h</button>
             </div>
-            <div id="driveClipsContainer" class="clips-list">
-              <div class="empty-state">Enter Username &amp; Password and tap Load to view the last 36 hours of backup clips.</div>
-            </div>
-          </section>
+          </div>
+          <div id="historyContainer" class="clips-list">
+            <div class="empty-state">Connect to Camera and tap Load 6h to browse continuous 1-minute recordings (audio + video) saved on the camera device.</div>
+          </div>
+        </section>
 
-          <!-- Manual Session Clips (Local Download) -->
-          <section class="card" aria-label="Session Clips">
-            <div class="card-header">
-              <div class="card-title">🎞️ Session Clips</div>
-              <button type="button" id="clearSessionClipsBtn" class="btn btn-sm">Clear</button>
+        <!-- Telegram Instant Motion Alerts (Optional, No Hardcoded Secrets) -->
+        <details class="card" style="margin-top: 12px;" id="tgDetails">
+          <summary class="card-title" style="cursor: pointer; list-style: none; justify-content: space-between;">
+            <span>🔔 Telegram Motion Alerts (Video + Audio)</span>
+            <span id="tgStatusBadge" class="badge">Not set</span>
+          </summary>
+          <div class="auth-grid" style="margin-top: 10px;">
+            <div class="field">
+              <label for="tgBotToken">Bot Token (from @BotFather)</label>
+              <input id="tgBotToken" class="input" type="password" autocomplete="off" placeholder="123456:ABC-DEF..." />
             </div>
-            <div id="sessionClipsContainer" class="clips-list">
-              <div class="empty-state">Use the Record button to capture manual local clips for instant download.</div>
+            <div class="field">
+              <label for="tgChatId">Chat ID</label>
+              <input id="tgChatId" class="input" type="text" autocomplete="off" placeholder="e.g. 987654321 or -100..." />
             </div>
-          </section>
-        </div>
+          </div>
+          <div class="channel-meta" style="margin-top: 10px;">
+            <span>Saved in localStorage &amp; synced to Camera automatically when connected.</span>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" id="tgSaveBtn" class="btn btn-sm btn-primary">Save &amp; Sync</button>
+              <button type="button" id="tgTestBtn" class="btn btn-sm">Send Test</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Manual Session Clips (Local Download) -->
+        <section class="card" style="margin-top: 12px;" aria-label="Session Clips">
+          <div class="card-header">
+            <div class="card-title">🎞️ Session Clips</div>
+            <button type="button" id="clearSessionClipsBtn" class="btn btn-sm">Clear</button>
+          </div>
+          <div id="sessionClipsContainer" class="clips-list">
+            <div class="empty-state">Use the Record button to capture manual local clips for instant download.</div>
+          </div>
+        </section>
       </section>
 
       <!-- Activity Log -->
@@ -1238,7 +1269,12 @@
       </div>
       <div class="modal-foot">
         <span id="modalMeta">—</span>
-        <a id="modalDownloadLink" class="btn btn-sm btn-primary hidden" target="_blank" rel="noopener noreferrer" download>⬇ Download</a>
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <button type="button" id="modalPrevBtn" class="btn btn-sm hidden">⏮ Prev</button>
+          <button type="button" id="modalNextBtn" class="btn btn-sm hidden">Next ⏭</button>
+          <button type="button" id="modalSpeedBtn" class="btn btn-sm hidden" title="Playback Speed">1×</button>
+          <a id="modalDownloadLink" class="btn btn-sm btn-primary hidden" target="_blank" rel="noopener noreferrer" download>⬇ Download</a>
+        </div>
       </div>
     </div>
   </div>
@@ -1254,10 +1290,8 @@
       'use strict';
 
       /* ---------------- Configuration ---------------- */
-      const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzzTCqq55vj_fUSaiYhYwONI12HXEtZzOVhEbDHsS2u0kj_O0XAvudTx27fEk6xnoap3g/exec';
       const PEERJS_CDN_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
       const STORAGE_KEY = 'camguard_state_v1';
-      const RETENTION_HOURS = 36;
       const MOTION_W = 64;
       const MOTION_H = 36;
       const MOTION_PIXEL_THRESHOLD = 26;
@@ -1265,6 +1299,12 @@
       const MOTION_CLIP_MAX_MS = 15000;
       const MOTION_COOLDOWN_MS = 4000;
       const MOTION_WARMUP_MS = 1600;
+      const RING_DB_NAME = 'camguard_ring_v1';
+      const RING_STORE = 'segments';
+      const RING_RETENTION_MS = 6 * 60 * 60 * 1000; // 6 hours
+      const RING_SEGMENT_MS = 60000; // 1-minute standalone segments
+      const RING_MAX_SEGMENTS = 380;
+      const RING_CHUNK_BYTES = 48 * 1024; // 48KB raw chunks for WebRTC safety
       const PEER_ICE_CONFIG = {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
@@ -1330,10 +1370,19 @@
         camRecTickTimer: null,
         camRecMime: '',
         camLastMotionScore: 0,
-        camUploadStatus: 'Idle',
-        camUploadDetail: 'No uploads yet',
-        camUploadTone: '',
         camWakeLock: null,
+        camHasAudio: false,
+        ringDb: null,
+        ringActive: false,
+        ringRecorder: null,
+        ringChunks: [],
+        ringSegStartMs: 0,
+        ringRotateTimer: null,
+        ringPruneTimer: null,
+        ringCount: 0,
+        ringTotalBytes: 0,
+        tgBotToken: '',
+        tgChatId: '',
         camMediaCalls: new Map(), // peerId -> MediaConnection
         camDataConns: new Map(), // peerId -> DataConnection
         camAuthedPeers: new Set(),
@@ -1368,13 +1417,15 @@
         monRecMime: '',
         monMotionHideTimer: null,
         monMotionLogAt: 0,
-        monLastUploadedKey: '',
         monReconnectTimer: null,
         monReconnectAttempt: 0,
         monSessionId: Math.random().toString(36).slice(2, 6),
         sessionClips: [],
-        driveClips: [],
-        driveLoading: false,
+        historySegments: [], // sorted newest-first [{id, ts, durationSec, size, mimeType, kind, score}]
+        historyAutoPlay: true,
+        historyPlayingId: '',
+        historyRxMap: new Map(), // segId -> { meta, chunks, received }
+        modalPlaybackRate: 1,
         modalBlobUrl: '',
         modalReqId: 0,
         resizeObserver: null,
@@ -1396,19 +1447,21 @@
           'camDot', 'camStateBadge', 'camMotionBadge', 'camRecBadge', 'camRecText',
           'camClock', 'camViewerBadge', 'camBatBadge',
           'camStartBtn', 'camStopBtn', 'camBlackBtn', 'camPowerSaveBtn',
-          'camUploadBadge', 'camMotionSettingText', 'camMimeText', 'camWakeText', 'camUploadDetail',
+          'camTgBadge', 'camMotionSettingText', 'camMimeText', 'camWakeText',
+          'camRingText', 'camMicText', 'camTgText',
           'camMotionPct', 'camMotionMeter',
           'monitorView', 'monitorStage', 'monitorVideo', 'monEmpty', 'monEmptyText',
           'monDot', 'monStateBadge', 'monMotionBadge', 'monRecBadge', 'monRecText', 'monMutePill',
-          'monClock', 'monRotBadge', 'monCamBatBadge', 'monDriveSyncBadge',
+          'monClock', 'monRotBadge', 'monCamBatBadge',
           'monTalkBtn', 'monFlipBtn', 'monFlashBtn', 'monRotateBtn', 'monFullscreenBtn',
           'monPowerSaveBtn', 'monAutoMotionBtn', 'monRecordBtn', 'monSirenBtn',
-          'driveListStatusBadge', 'refreshDriveBtn', 'driveClipsContainer',
+          'historyStatusBadge', 'historyAutoBtn', 'refreshHistoryBtn', 'historyContainer',
+          'tgDetails', 'tgStatusBadge', 'tgBotToken', 'tgChatId', 'tgSaveBtn', 'tgTestBtn',
           'sessionClipsContainer', 'clearSessionClipsBtn',
           'logBox', 'reconnectBtn', 'clearLogBtn',
           'blackOverlay', 'blackHint',
           'playerModal', 'modalTitle', 'closeModalBtn', 'modalBody', 'modalVideo', 'modalIframe',
-          'modalMeta', 'modalDownloadLink',
+          'modalMeta', 'modalPrevBtn', 'modalNextBtn', 'modalSpeedBtn', 'modalDownloadLink',
           'toastWrap', 'motionCanvas'
         ];
         ids.forEach(function (id) {
@@ -1534,6 +1587,9 @@
           if (data.mode === 'camera' || data.mode === 'monitor') {
             state.mode = data.mode;
           }
+          if (typeof data.tgBotToken === 'string') state.tgBotToken = data.tgBotToken;
+          if (typeof data.tgChatId === 'string') state.tgChatId = data.tgChatId;
+          if (typeof data.historyAutoPlay === 'boolean') state.historyAutoPlay = data.historyAutoPlay;
         } catch (err) {
           logEvent('Storage load skipped: ' + err.message, 'warn');
         }
@@ -1547,7 +1603,10 @@
             mode: state.mode,
             powerSave: state.mode === 'camera' ? state.camPowerSave : state.monPowerSave,
             autoMotionRec: state.mode === 'camera' ? state.camAutoMotionRec : state.monAutoMotionRec,
-            rotation: state.monRotation
+            rotation: state.monRotation,
+            tgBotToken: state.tgBotToken,
+            tgChatId: state.tgChatId,
+            historyAutoPlay: state.historyAutoPlay
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (_) {}
@@ -1721,11 +1780,18 @@
         return '';
       }
 
-      function createRecorderSafe(stream) {
+      function createRecorderSafe(stream, extraOpts) {
         if (typeof window.MediaRecorder === 'undefined') {
           throw new Error('MediaRecorder not supported in this browser');
         }
         const preferred = pickSupportedMime();
+        const opts = Object.assign({}, extraOpts || {});
+        if (preferred) opts.mimeType = preferred;
+        if (Object.keys(opts).length) {
+          try {
+            return { recorder: new MediaRecorder(stream, opts), mime: preferred || opts.mimeType || 'default' };
+          } catch (_) {}
+        }
         if (preferred) {
           try {
             return { recorder: new MediaRecorder(stream, { mimeType: preferred }), mime: preferred };
@@ -1954,8 +2020,21 @@
         el.camDot.className = 'dot' + (state.camActive ? (state.camPowerSave ? ' warn' : ' ok') : '');
         el.camMotionSettingText.textContent = state.camAutoMotionRec ? 'ON (15s max)' : 'OFF';
         el.camMimeText.textContent = state.camRecMime || pickSupportedMime() || 'default';
-        setBadge(el.camUploadBadge, 'Drive: ' + state.camUploadStatus, state.camUploadTone);
-        el.camUploadDetail.textContent = state.camUploadDetail;
+        const tgReady = Boolean(state.tgBotToken && state.tgChatId);
+        setBadge(el.camTgBadge, tgReady ? 'Telegram: Ready' : 'Telegram: Off', tgReady ? 'ok' : '');
+        if (el.camRingText) {
+          el.camRingText.textContent = state.ringActive
+            ? state.ringCount + ' min (' + formatBytes(state.ringTotalBytes) + ')'
+            : 'Off';
+        }
+        if (el.camMicText) {
+          el.camMicText.textContent = state.camActive
+            ? (state.camHasAudio ? 'ON (Audio + Video)' : 'OFF (Video only)')
+            : '—';
+        }
+        if (el.camTgText) {
+          el.camTgText.textContent = (state.tgBotToken && state.tgChatId) ? 'Ready' : 'Not set';
+        }
         updateViewerCount();
       }
 
@@ -1978,8 +2057,11 @@
           recording: Boolean(state.camRecorder && state.camRecorder.state === 'recording'),
           motionActive: state.camMotionActive,
           battery: state.camBattery,
-          uploadStatus: state.camUploadStatus,
-          uploadDetail: state.camUploadDetail
+          hasAudio: state.camHasAudio,
+          ringActive: state.ringActive,
+          ringCount: state.ringCount,
+          ringTotalBytes: state.ringTotalBytes,
+          tgConfigured: Boolean(state.tgBotToken && state.tgChatId)
         };
       }
 
@@ -2132,6 +2214,7 @@
 
           state.camPrevFrame = null;
           state.camWarmupUntil = Date.now() + MOTION_WARMUP_MS;
+          if (state.ringActive) startRollingRecorder();
           logEvent('Camera flipped to ' + nextFacing, 'ok');
           broadcastCameraState();
         } catch (err) {
@@ -2157,6 +2240,7 @@
           const stream = await getCameraMedia();
           state.camStream = stream;
           state.camActive = true;
+          state.camHasAudio = stream.getAudioTracks().length > 0;
           state.camFlash = false;
           state.camFlashSupported = checkTorchSupport(stream);
           el.camVideo.srcObject = stream;
@@ -2168,8 +2252,9 @@
           updateCameraUI();
           await acquireWakeLock();
           startMotionLoop();
+          startRollingRecorder();
           setGlobalStatus('Camera Live', 'ok');
-          logEvent('Camera started (' + state.camFacing + ', recorder: ' + state.camRecMime + ')', 'ok');
+          logEvent('Camera started (' + state.camFacing + ', audio: ' + (state.camHasAudio ? 'ON' : 'OFF') + ', recorder: ' + state.camRecMime + ')', 'ok');
 
           const peerOk = await loadPeerJsScript();
           if (peerOk) {
@@ -2187,6 +2272,7 @@
       }
 
       function stopCamera(silent) {
+        stopRollingRecorder();
         stopCameraRecording(true);
         stopMotionLoop();
         stopSiren();
@@ -2333,7 +2419,7 @@
           if (!state.camAuthedPeers.has(peerId)) return;
 
           if (data.type === 'cmd') {
-            handleCameraCommand(data);
+            handleCameraCommand(data, conn);
           }
         });
 
@@ -2352,7 +2438,7 @@
         conn.on('error', cleanup);
       }
 
-      function handleCameraCommand(msg) {
+      function handleCameraCommand(msg, conn) {
         switch (msg.action) {
           case 'flip':
             flipCamera();
@@ -2374,6 +2460,20 @@
             updateCameraUI();
             broadcastCameraState();
             logEvent('Auto Motion Rec ' + (state.camAutoMotionRec ? 'ON' : 'OFF') + ' (from Monitor)', 'ok');
+            break;
+          case 'listHistory':
+            sendHistoryList(conn);
+            break;
+          case 'getSegment':
+            if (msg.id) sendSegmentOverDataChannel(conn, String(msg.id));
+            break;
+          case 'setTelegram':
+            state.tgBotToken = String(msg.token || '').trim();
+            state.tgChatId = String(msg.chatId || '').trim();
+            saveState();
+            updateCameraUI();
+            broadcastCameraState();
+            logEvent('Telegram alerts ' + (state.tgBotToken && state.tgChatId ? 'configured (from Monitor)' : 'cleared'), 'ok');
             break;
           case 'requestState':
             broadcastCameraState();
@@ -2526,7 +2626,12 @@
             const blobType = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
             const blob = new Blob(chunks, { type: blobType });
             if (blob.size > 0) {
-              uploadClipToDrive(blob, durationSec, score || state.camLastMotionScore);
+              const finalScore = score || state.camLastMotionScore;
+              saveRingSegment(blob, state.camRecStartMs, durationSec, 'motion', finalScore);
+              logEvent('Motion clip saved locally (' + durationSec + 's, ' + formatBytes(blob.size) + ')', 'ok');
+              if (state.tgBotToken && state.tgChatId) {
+                sendTelegramMotionAlert(blob, durationSec, finalScore);
+              }
             }
           };
 
@@ -2559,110 +2664,334 @@
         el.camRecBadge.classList.add('hidden');
       }
 
-      /* ---------------- Google Drive Backup Upload (POST Base64) ---------------- */
-      function blobToBase64(blob) {
-        return new Promise(function (resolve, reject) {
-          const reader = new FileReader();
-          reader.onloadend = function () {
-            const res = String(reader.result || '');
-            const marker = ';base64,';
-            const markerIdx = res.indexOf(marker);
-            let b64 = markerIdx !== -1
-              ? res.slice(markerIdx + marker.length)
-              : res.slice(res.lastIndexOf(',') + 1);
-            b64 = b64.replace(/\s+/g, '');
-            resolve(b64);
-          };
-          reader.onerror = function () { reject(new Error('Failed to encode clip to Base64')); };
-          reader.readAsDataURL(blob);
+      /* ---------------- 6-Hour Rolling Local Ring Buffer (IndexedDB on Camera) ---------------- */
+      function openRingDb() {
+        return new Promise(function (resolve) {
+          if (state.ringDb) { resolve(state.ringDb); return; }
+          if (typeof window.indexedDB === 'undefined') { resolve(null); return; }
+          try {
+            const req = window.indexedDB.open(RING_DB_NAME, 1);
+            req.onupgradeneeded = function (ev) {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(RING_STORE)) {
+                const store = db.createObjectStore(RING_STORE, { keyPath: 'id' });
+                store.createIndex('ts', 'ts', { unique: false });
+              }
+            };
+            req.onsuccess = function (ev) {
+              state.ringDb = ev.target.result;
+              resolve(state.ringDb);
+            };
+            req.onerror = function () { resolve(null); };
+          } catch (_) {
+            resolve(null);
+          }
         });
       }
 
-      function setUploadStatus(status, detail, tone) {
-        state.camUploadStatus = status;
-        state.camUploadDetail = detail || status;
-        state.camUploadTone = tone || '';
-        setBadge(el.camUploadBadge, 'Drive: ' + status, tone || '');
-        if (el.camUploadDetail) el.camUploadDetail.textContent = state.camUploadDetail;
-        broadcastCameraState();
+      function saveRingSegment(blob, ts, durationSec, kind, score) {
+        return openRingDb().then(function (db) {
+          if (!db || !blob || !blob.size) return false;
+          return new Promise(function (resolve) {
+            try {
+              const cleanMime = String(blob.type || 'video/webm').split(';')[0].trim() || 'video/webm';
+              const isMotion = kind === 'motion';
+              const record = {
+                id: (isMotion ? 'm_' : 'r_') + ts + '_' + Math.random().toString(36).slice(2, 5),
+                ts: ts,
+                durationSec: Math.max(1, Math.round(durationSec || 1)),
+                size: blob.size,
+                mimeType: cleanMime,
+                kind: isMotion ? 'motion' : 'ring',
+                score: isMotion ? (score || 0) : 0,
+                blob: blob
+              };
+              const tx = db.transaction(RING_STORE, 'readwrite');
+              tx.objectStore(RING_STORE).put(record);
+              tx.oncomplete = function () {
+                pruneRingSegments().then(function () { resolve(true); });
+              };
+              tx.onerror = function () { resolve(false); };
+            } catch (_) {
+              resolve(false);
+            }
+          });
+        });
       }
 
-      async function uploadClipToDrive(blob, durationSec, motionScore) {
-        if (!state.username || !state.password) {
-          setUploadStatus('Error', 'Missing Username/Password', 'err');
-          logEvent('Drive upload skipped: credentials missing', 'err');
+      function pruneRingSegments() {
+        return openRingDb().then(function (db) {
+          if (!db) return;
+          return new Promise(function (resolve) {
+            try {
+              const cutoff = Date.now() - RING_RETENTION_MS;
+              const tx = db.transaction(RING_STORE, 'readwrite');
+              const store = tx.objectStore(RING_STORE);
+              const req = store.getAll();
+              req.onsuccess = function () {
+                const all = (req.result || []).sort(function (a, b) { return b.ts - a.ts; });
+                let kept = 0;
+                let totalBytes = 0;
+                all.forEach(function (item) {
+                  if (item.ts < cutoff || kept >= RING_MAX_SEGMENTS) {
+                    try { store.delete(item.id); } catch (_) {}
+                  } else {
+                    kept++;
+                    totalBytes += item.size || 0;
+                  }
+                });
+                state.ringCount = kept;
+                state.ringTotalBytes = totalBytes;
+              };
+              tx.oncomplete = function () {
+                updateCameraUI();
+                broadcastCameraState();
+                resolve();
+              };
+              tx.onerror = function () { resolve(); };
+            } catch (_) {
+              resolve();
+            }
+          });
+        });
+      }
+
+      function listRingSegmentsMeta() {
+        return openRingDb().then(function (db) {
+          if (!db) return [];
+          return new Promise(function (resolve) {
+            try {
+              const cutoff = Date.now() - RING_RETENTION_MS;
+              const tx = db.transaction(RING_STORE, 'readonly');
+              const req = tx.objectStore(RING_STORE).getAll();
+              req.onsuccess = function () {
+                const list = (req.result || [])
+                  .filter(function (item) { return item.ts >= cutoff; })
+                  .sort(function (a, b) { return b.ts - a.ts; })
+                  .map(function (item) {
+                    return {
+                      id: item.id,
+                      ts: item.ts,
+                      durationSec: item.durationSec,
+                      size: item.size,
+                      mimeType: item.mimeType,
+                      kind: item.kind || 'ring',
+                      score: item.score || 0
+                    };
+                  });
+                resolve(list);
+              };
+              req.onerror = function () { resolve([]); };
+            } catch (_) {
+              resolve([]);
+            }
+          });
+        });
+      }
+
+      function getRingSegmentById(id) {
+        return openRingDb().then(function (db) {
+          if (!db) return null;
+          return new Promise(function (resolve) {
+            try {
+              const tx = db.transaction(RING_STORE, 'readonly');
+              const req = tx.objectStore(RING_STORE).get(id);
+              req.onsuccess = function () { resolve(req.result || null); };
+              req.onerror = function () { resolve(null); };
+            } catch (_) {
+              resolve(null);
+            }
+          });
+        });
+      }
+
+      function uint8ToBase64(bytes) {
+        let bin = '';
+        const step = 8192;
+        for (let i = 0; i < bytes.length; i += step) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+        }
+        return btoa(bin);
+      }
+
+      async function sendHistoryList(conn) {
+        if (!conn || !conn.open) return;
+        const segments = await listRingSegmentsMeta();
+        let totalBytes = 0;
+        segments.forEach(function (s) { totalBytes += s.size || 0; });
+        state.ringCount = segments.length;
+        state.ringTotalBytes = totalBytes;
+        try {
+          conn.send({ type: 'historyList', segments: segments, totalBytes: totalBytes });
+        } catch (_) {}
+      }
+
+      async function sendSegmentOverDataChannel(conn, segId) {
+        if (!conn || !conn.open) return;
+        const seg = await getRingSegmentById(segId);
+        if (!seg || !seg.blob) {
+          try { conn.send({ type: 'segError', id: segId, reason: 'Segment not found' }); } catch (_) {}
           return;
         }
-
-        const ext = mimeToExt(blob.type);
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-        const filename = 'camguard_' + stamp + '.' + ext;
-
-        setUploadStatus('Uploading…', filename + ' (' + formatBytes(blob.size) + ')', 'warn');
-        logEvent('Uploading clip to Drive: ' + filename + ' (' + formatBytes(blob.size) + ')');
-
         try {
-          const base64Data = await blobToBase64(blob);
-          const cleanMime = String(blob.type || ('video/' + ext)).split(';')[0].trim() || ('video/' + ext);
-          const payload = {
-            user: state.username,
-            pass: state.password,
-            videoBase64: base64Data,
-            mimeType: cleanMime,
-            type: 'Motion',
-            filename: filename,
-            durationSec: durationSec,
-            motionScore: motionScore
+          const buf = await seg.blob.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          const totalChunks = Math.max(1, Math.ceil(bytes.length / RING_CHUNK_BYTES));
+          conn.send({
+            type: 'segStart',
+            id: seg.id,
+            ts: seg.ts,
+            durationSec: seg.durationSec,
+            mimeType: seg.mimeType || 'video/webm',
+            size: bytes.length,
+            totalChunks: totalChunks
+          });
+          for (let i = 0; i < totalChunks; i++) {
+            if (!conn.open) return;
+            const start = i * RING_CHUNK_BYTES;
+            const slice = bytes.subarray(start, Math.min(bytes.length, start + RING_CHUNK_BYTES));
+            conn.send({ type: 'segChunk', id: seg.id, index: i, data: uint8ToBase64(slice) });
+            if (i % 6 === 5) await new Promise(function (r) { setTimeout(r, 8); });
+          }
+          conn.send({ type: 'segEnd', id: seg.id });
+        } catch (err) {
+          try { conn.send({ type: 'segError', id: segId, reason: err.message || 'Transfer failed' }); } catch (_) {}
+        }
+      }
+
+      function recordOneRingSegment() {
+        if (!state.camActive || !state.camStream || !state.ringActive) return;
+        try {
+          const built = createRecorderSafe(state.camStream, {
+            videoBitsPerSecond: 450000,
+            audioBitsPerSecond: 48000
+          });
+          const rec = built.recorder;
+          const segStart = Date.now();
+          const chunks = [];
+          state.ringRecorder = rec;
+          state.ringSegStartMs = segStart;
+
+          rec.ondataavailable = function (ev) {
+            if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
 
-          // text/plain avoids CORS preflight OPTIONS failure on Google Apps Script
-          const res = await fetch(GAS_WEB_APP_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload),
-            redirect: 'follow'
-          });
-
-          if (!res.ok) {
-            const errReason = res.status === 401 || res.status === 403
-              ? 'Auth failed (HTTP ' + res.status + ')'
-              : 'HTTP ' + res.status;
-            setUploadStatus('Error', errReason, 'err');
-            logEvent('Drive upload failed: ' + errReason, 'err');
-            return;
-          }
-
-          let json = null;
-          const rawText = await res.text();
-          try {
-            json = JSON.parse(rawText);
-          } catch (_) {
-            // Some Apps Script responses return plain text success
-            if (/ok|success|uploaded/i.test(rawText)) {
-              setUploadStatus('Uploaded', filename + ' at ' + nowTimeStr(), 'ok');
-              logEvent('Drive upload completed: ' + filename, 'ok');
-              return;
+          rec.onstop = function () {
+            clearTimeout(state.ringRotateTimer);
+            const durSec = Math.max(1, Math.round((Date.now() - segStart) / 1000));
+            const blobType = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
+            if (chunks.length) {
+              const blob = new Blob(chunks, { type: blobType });
+              if (blob.size > 0) saveRingSegment(blob, segStart, durSec);
             }
-            setUploadStatus('Error', 'Invalid response: ' + rawText.slice(0, 60), 'err');
-            logEvent('Drive upload parse error: ' + rawText.slice(0, 120), 'err');
-            return;
-          }
+            if (state.camActive && state.ringActive) {
+              setTimeout(recordOneRingSegment, 120);
+            }
+          };
 
-          if (json && (json.ok === true || json.success === true || json.status === 'ok' || json.fileId || json.id)) {
-            const uploadedName = json.name || filename;
-            setUploadStatus('Uploaded', uploadedName + ' at ' + nowTimeStr(), 'ok');
-            logEvent('Drive upload completed: ' + uploadedName, 'ok');
+          rec.start(5000);
+          state.ringRotateTimer = setTimeout(function () {
+            if (rec.state === 'recording') {
+              try { rec.stop(); } catch (_) {}
+            }
+          }, RING_SEGMENT_MS);
+        } catch (err) {
+          state.ringActive = false;
+          logEvent('6h local ring buffer unavailable: ' + err.message, 'warn');
+          updateCameraUI();
+        }
+      }
+
+      function startRollingRecorder() {
+        stopRollingRecorder();
+        if (!state.camStream) return;
+        state.ringActive = true;
+        pruneRingSegments().then(function () {
+          if (state.camActive && state.ringActive) {
+            recordOneRingSegment();
+            logEvent('6h rolling buffer started (1-min segments, audio+video)', 'ok');
+          }
+        });
+        state.ringPruneTimer = setInterval(pruneRingSegments, 5 * 60 * 1000);
+      }
+
+      function stopRollingRecorder() {
+        state.ringActive = false;
+        clearTimeout(state.ringRotateTimer);
+        clearInterval(state.ringPruneTimer);
+        state.ringRotateTimer = null;
+        state.ringPruneTimer = null;
+        if (state.ringRecorder && state.ringRecorder.state === 'recording') {
+          try { state.ringRecorder.stop(); } catch (_) {}
+        }
+        state.ringRecorder = null;
+      }
+
+      /* ---------------- Telegram Bot Motion Alerts (Video + Audio) ---------------- */
+      async function sendTelegramMotionAlert(blob, durationSec, score) {
+        const token = state.tgBotToken;
+        const chatId = state.tgChatId;
+        if (!token || !chatId) return;
+        const ext = mimeToExt(blob.type);
+        const filename = 'camguard_motion.' + ext;
+        const caption = '🚨 CamGuard Motion (' + (score || 0) + '%) · ' + durationSec + 's · ' + nowTimeStr();
+
+        const postForm = async function (endpoint, fieldName) {
+          const fd = new FormData();
+          fd.append('chat_id', chatId);
+          fd.append(fieldName, blob, filename);
+          fd.append('caption', caption);
+          if (fieldName === 'video') fd.append('supports_streaming', 'true');
+          return fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/' + endpoint, {
+            method: 'POST',
+            body: fd
+          });
+        };
+
+        try {
+          let res = await postForm('sendVideo', 'video');
+          if (!res.ok) {
+            res = await postForm('sendDocument', 'document');
+          }
+          if (res.ok) {
+            logEvent('Telegram motion alert sent (with audio)', 'ok');
           } else {
-            const reason = (json && (json.error || json.message)) || 'Rejected by script';
-            setUploadStatus('Error', reason, 'err');
-            logEvent('Drive upload error: ' + reason, 'err');
+            const errTxt = await res.text().catch(function () { return 'HTTP ' + res.status; });
+            logEvent('Telegram alert failed: ' + errTxt.slice(0, 90), 'warn');
           }
         } catch (err) {
-          const reason = err && err.name === 'TypeError'
-            ? 'CORS / Network blocked'
-            : (err.message || 'Upload failed');
-          setUploadStatus('Error', reason, 'err');
-          logEvent('Drive upload error: ' + reason, 'err');
+          logEvent('Telegram alert error: ' + (err.message || 'network'), 'warn');
+        }
+      }
+
+      async function sendTelegramTest() {
+        const token = (el.tgBotToken ? el.tgBotToken.value : state.tgBotToken).trim();
+        const chatId = (el.tgChatId ? el.tgChatId.value : state.tgChatId).trim();
+        if (!token || !chatId) {
+          toast('Enter Telegram Bot Token & Chat ID first', 'warn');
+          return;
+        }
+        setBadge(el.tgStatusBadge, 'Testing…', 'warn');
+        try {
+          const res = await fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/sendMessage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: '✅ CamGuard Telegram motion alerts connected!'
+            })
+          });
+          if (res.ok) {
+            setBadge(el.tgStatusBadge, 'Connected', 'ok');
+            toast('Telegram test alert sent!', 'ok');
+            logEvent('Telegram test message sent', 'ok');
+          } else {
+            setBadge(el.tgStatusBadge, 'Error ' + res.status, 'err');
+            toast('Telegram error: check Token & Chat ID', 'err');
+          }
+        } catch (err) {
+          setBadge(el.tgStatusBadge, 'Network Err', 'err');
+          toast('Telegram network error: ' + err.message, 'err');
         }
       }
 
@@ -2739,7 +3068,6 @@
         el.monitorVideo.srcObject = null;
         el.monMotionBadge.classList.add('hidden');
         el.monCamBatBadge.classList.add('hidden');
-        el.monDriveSyncBadge.classList.add('hidden');
         updateMonitorUI();
       }
 
@@ -2763,7 +3091,7 @@
           return;
         }
         if (typeof window.Peer !== 'function') {
-          el.monEmptyText.textContent = 'PeerJS CDN unavailable. Drive Backup clips still work below.';
+          el.monEmptyText.textContent = 'PeerJS CDN unavailable. Check your internet connection and tap Reconnect.';
           setGlobalStatus('PeerJS Offline', 'err');
           return;
         }
@@ -2846,6 +3174,12 @@
             if (data.type === 'authOk') {
               logEvent('Authenticated with Camera', 'ok');
               try { conn.send({ type: 'cmd', action: 'requestState' }); } catch (_) {}
+              try { conn.send({ type: 'cmd', action: 'listHistory' }); } catch (_) {}
+              if (state.tgBotToken && state.tgChatId) {
+                try {
+                  conn.send({ type: 'cmd', action: 'setTelegram', token: state.tgBotToken, chatId: state.tgChatId });
+                } catch (_) {}
+              }
             } else if (data.type === 'authFail') {
               logEvent('Camera rejected login: ' + (data.reason || 'Invalid credentials'), 'err');
               toast('Auth failed: check Username & Password', 'err');
@@ -2853,6 +3187,36 @@
               el.monEmptyText.textContent = 'Authentication failed. Verify Username & Password.';
             } else if (data.type === 'state') {
               applyRemoteCameraState(data);
+            } else if (data.type === 'historyList') {
+              state.historySegments = Array.isArray(data.segments) ? data.segments : [];
+              renderHistoryTimeline(data.totalBytes || 0);
+            } else if (data.type === 'segStart') {
+              state.historyRxMap.set(data.id, {
+                meta: data,
+                chunks: new Array(data.totalChunks || 1),
+                received: 0
+              });
+              if (state.historyPlayingId === data.id) {
+                el.modalMeta.textContent = 'Receiving segment 0/' + (data.totalChunks || 1) + '…';
+              }
+            } else if (data.type === 'segChunk') {
+              const rx = state.historyRxMap.get(data.id);
+              if (rx) {
+                rx.chunks[data.index] = data.data;
+                rx.received++;
+                if (state.historyPlayingId === data.id) {
+                  const pct = Math.min(100, Math.round((rx.received / rx.chunks.length) * 100));
+                  el.modalMeta.textContent = 'Loading segment… ' + pct + '%';
+                }
+              }
+            } else if (data.type === 'segEnd') {
+              finalizeReceivedSegment(data.id);
+            } else if (data.type === 'segError') {
+              state.historyRxMap.delete(data.id);
+              toast('Segment unavailable: ' + (data.reason || 'Error'), 'warn');
+              if (state.historyPlayingId === data.id) {
+                el.modalMeta.textContent = 'Failed to load segment.';
+              }
             } else if (data.type === 'motion') {
               el.monMotionBadge.classList.remove('hidden');
               el.monMotionBadge.textContent = '⚡ MOTION ' + (data.score ? data.score + '%' : '');
@@ -2902,20 +3266,15 @@
         if (typeof s.flashSupported === 'boolean') state.monFlashSupported = s.flashSupported;
         if (typeof s.siren === 'boolean') state.monSiren = s.siren;
 
+        if (typeof s.ringCount === 'number') {
+          setBadge(el.historyStatusBadge, s.ringCount + ' min · ' + formatBytes(s.ringTotalBytes || 0), s.ringActive ? 'ok' : '');
+        }
+        if (typeof s.tgConfigured === 'boolean' && el.tgStatusBadge) {
+          setBadge(el.tgStatusBadge, s.tgConfigured ? 'Synced' : 'Not set', s.tgConfigured ? 'ok' : '');
+        }
         if (typeof s.battery === 'number') {
           el.monCamBatBadge.textContent = '🔋 ' + s.battery + '%';
           el.monCamBatBadge.classList.remove('hidden');
-        }
-        if (s.uploadStatus) {
-          el.monDriveSyncBadge.textContent = s.uploadStatus === 'Error' && s.uploadDetail
-            ? 'Drive: ' + s.uploadDetail
-            : 'Drive: ' + s.uploadStatus;
-          el.monDriveSyncBadge.classList.remove('hidden');
-          if (s.uploadStatus === 'Uploaded' && s.uploadDetail && s.uploadDetail !== state.monLastUploadedKey) {
-            state.monLastUploadedKey = s.uploadDetail;
-            logEvent('New backup clip uploaded: ' + s.uploadDetail, 'ok');
-            loadDriveClips();
-          }
         }
         updateMonitorUI();
       }
@@ -3042,6 +3401,124 @@
         }
       }
 
+      function updateHistoryAutoBtn() {
+        if (!el.historyAutoBtn) return;
+        el.historyAutoBtn.textContent = 'Auto-Play: ' + (state.historyAutoPlay ? 'ON' : 'OFF');
+        el.historyAutoBtn.classList.toggle('active-ok', state.historyAutoPlay);
+      }
+
+      function renderHistoryTimeline(totalBytes) {
+        const container = el.historyContainer;
+        if (!container) return;
+        const segs = state.historySegments || [];
+        let bytesSum = totalBytes || 0;
+        if (!bytesSum) segs.forEach(function (s) { bytesSum += s.size || 0; });
+        setBadge(el.historyStatusBadge, segs.length + ' min · ' + formatBytes(bytesSum), segs.length ? 'ok' : '');
+        if (!segs.length) {
+          container.innerHTML = '<div class="empty-state">No rolling segments recorded yet. Keep Camera running for ~1 minute, then tap Load 6h.</div>';
+          return;
+        }
+        container.innerHTML = '';
+        segs.forEach(function (seg) {
+          const row = document.createElement('div');
+          row.className = 'clip-row';
+          const start = new Date(seg.ts);
+          const end = new Date(seg.ts + (seg.durationSec || 60) * 1000);
+          const isMotion = seg.kind === 'motion';
+          const title = (isMotion ? '⚡ Motion' + (seg.score ? ' (' + seg.score + '%)' : '') + ' · ' : '') +
+            start.toLocaleTimeString([], { hour12: true }) + ' – ' + end.toLocaleTimeString([], { hour12: true });
+          const meta = start.toLocaleDateString() + ' · ' + formatDuration(seg.durationSec) + ' · ' + formatBytes(seg.size);
+
+          const info = document.createElement('div');
+          info.className = 'clip-info';
+          info.innerHTML =
+            '<div class="clip-name">' + escapeHtml(title) + '</div>' +
+            '<div class="clip-meta">' + escapeHtml(meta) + '</div>';
+
+          const actions = document.createElement('div');
+          actions.className = 'clip-actions';
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'btn btn-sm btn-primary';
+          playBtn.textContent = '▶ Play';
+          playBtn.addEventListener('click', function () {
+            requestPlayHistorySegment(seg.id);
+          });
+          actions.appendChild(playBtn);
+          row.appendChild(info);
+          row.appendChild(actions);
+          container.appendChild(row);
+        });
+      }
+
+      function requestPlayHistorySegment(segId) {
+        const seg = state.historySegments.find(function (s) { return s.id === segId; });
+        if (!seg) return;
+        if (!state.monDataConn || !state.monDataConn.open) {
+          toast('Connect to Camera first', 'warn');
+          return;
+        }
+        const start = new Date(seg.ts);
+        const end = new Date(seg.ts + (seg.durationSec || 60) * 1000);
+        const title = start.toLocaleTimeString([], { hour12: true }) + ' – ' + end.toLocaleTimeString([], { hour12: true });
+
+        state.historyPlayingId = segId;
+        openClipModal({
+          title: '⏪ ' + title,
+          isHistory: true,
+          historyId: segId,
+          meta: 'Requesting segment from Camera…'
+        });
+        try {
+          state.monDataConn.send({ type: 'cmd', action: 'getSegment', id: segId });
+        } catch (err) {
+          toast('Failed to request segment: ' + err.message, 'err');
+        }
+      }
+
+      function finalizeReceivedSegment(segId) {
+        const rx = state.historyRxMap.get(segId);
+        state.historyRxMap.delete(segId);
+        if (!rx || state.historyPlayingId !== segId) return;
+        try {
+          const arrays = rx.chunks.map(function (b64) {
+            const bin = atob(b64 || '');
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return arr;
+          });
+          const blob = new Blob(arrays, { type: rx.meta.mimeType || 'video/webm' });
+          revokeModalBlob();
+          const url = URL.createObjectURL(blob);
+          state.modalBlobUrl = url;
+          el.modalIframe.classList.add('hidden');
+          el.modalVideo.classList.remove('hidden');
+          el.modalVideo.muted = false;
+          el.modalVideo.src = url;
+          el.modalVideo.playbackRate = state.modalPlaybackRate;
+          el.modalVideo.play().catch(function () {});
+          el.modalDownloadLink.href = url;
+          el.modalDownloadLink.download = 'camguard_' + new Date(rx.meta.ts).toISOString().replace(/[:.]/g, '-') + '.' + mimeToExt(blob.type);
+          el.modalDownloadLink.classList.remove('hidden');
+          el.modalMeta.textContent = formatDuration(rx.meta.durationSec) + ' · ' + formatBytes(blob.size) + ' · Local P2P';
+        } catch (err) {
+          el.modalMeta.textContent = 'Decode error: ' + err.message;
+        }
+      }
+
+      function stepHistorySegment(direction) {
+        // Note: historySegments is sorted newest-first, so Next (chronological forward) is index - 1, Prev (older) is index + 1
+        if (!state.historyPlayingId || !state.historySegments.length) return;
+        const idx = state.historySegments.findIndex(function (s) { return s.id === state.historyPlayingId; });
+        if (idx === -1) return;
+        const nextIdx = direction === 'next' ? idx - 1 : idx + 1;
+        if (nextIdx >= 0 && nextIdx < state.historySegments.length) {
+          requestPlayHistorySegment(state.historySegments[nextIdx].id);
+        } else {
+          toast(direction === 'next' ? 'Reached latest recorded segment' : 'Reached oldest segment', 'warn');
+        }
+      }
+
       function renderSessionClips() {
         const container = el.sessionClipsContainer;
         if (!container) return;
@@ -3099,230 +3576,11 @@
         renderSessionClips();
       }
 
-      /* ---------------- Google Drive 36h Clip Gallery (GET, No Google Login) ---------------- */
-      function buildDrivePreviewUrl(clip) {
-        if (clip.previewUrl) return clip.previewUrl;
-        const fid = clip.fileId || clip.id;
-        if (fid) return 'https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/preview';
-        const m = String(clip.url || '').match(/\/d\/([a-zA-Z0-9_-]+)/);
-        if (m) return 'https://drive.google.com/file/d/' + encodeURIComponent(m[1]) + '/preview';
-        return '';
-      }
-
-      function buildDriveDirectUrl(clip) {
-        if (clip.downloadUrl) return clip.downloadUrl;
-        if (clip.dataUrl) return clip.dataUrl;
-        if (clip.directUrl) return clip.directUrl;
-        const fid = clip.fileId || clip.id;
-        if (fid) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fid);
-        return clip.url || '';
-      }
-
-      function renderDriveState(message, kind, badgeText, badgeTone) {
-        setBadge(el.driveListStatusBadge, badgeText, badgeTone);
-        el.driveClipsContainer.innerHTML =
-          '<div class="empty-state' + (kind ? ' ' + kind : '') + '">' + escapeHtml(message) + '</div>';
-      }
-
-      async function loadDriveClips() {
-        const hasCreds = await updateDerivedCredentials();
-        if (!hasCreds) {
-          renderDriveState('Enter Username & Password first to load Drive clips.', 'auth-err', 'Missing Login', 'err');
-          return;
-        }
-        if (state.driveLoading) return;
-        state.driveLoading = true;
-        el.refreshDriveBtn.disabled = true;
-        setBadge(el.driveListStatusBadge, 'Loading…', 'warn');
-
-        const passHasSpace = /\s/.test(state.password);
-        logEvent('Drive GET -> user="' + state.username + '" (passLen=' + state.password.length + (passHasSpace ? ', hasSpace' : '') + ')');
-
-        const url = GAS_WEB_APP_URL +
-          '?user=' + encodeURIComponent(state.username) +
-          '&pass=' + encodeURIComponent(state.password) +
-          '&_t=' + Date.now();
-
-        try {
-          const res = await fetch(url, {
-            method: 'GET',
-            cache: 'no-store',
-            redirect: 'follow'
-          });
-
-          if (res.type === 'opaque') {
-            renderDriveState('CORS blocked opaque response. Verify Web App access is set to "Anyone".', 'cors-err', 'CORS', 'warn');
-            logEvent('Drive GET returned opaque response (CORS)', 'warn');
-            return;
-          }
-
-          if (res.status === 401 || res.status === 403) {
-            renderDriveState('Auth failed — Username or Password rejected (HTTP ' + res.status + ').', 'auth-err', 'Auth failed', 'err');
-            logEvent('Drive GET auth failed (HTTP ' + res.status + ')', 'err');
-            return;
-          }
-
-          if (!res.ok) {
-            renderDriveState('Drive server returned HTTP ' + res.status + '.', 'cors-err', 'Error ' + res.status, 'err');
-            logEvent('Drive GET HTTP error: ' + res.status, 'err');
-            return;
-          }
-
-          const rawText = await res.text();
-          let data;
-          try {
-            data = JSON.parse(rawText);
-          } catch (_) {
-            if (/auth|unauthoriz|invalid|password|denied/i.test(rawText)) {
-              renderDriveState('Auth failed — invalid Username or Password.', 'auth-err', 'Auth failed', 'err');
-            } else {
-              renderDriveState('Unexpected response from Google Apps Script (check deployment).', 'cors-err', 'Bad Response', 'warn');
-            }
-            return;
-          }
-
-          if (data && data.ok === false) {
-            const errMsg = String(data.error || data.message || 'Access denied');
-            if (/auth|unauth|password|credential|denied|forbidden|invalid/i.test(errMsg)) {
-              renderDriveState('Auth failed: ' + errMsg, 'auth-err', 'Auth failed', 'err');
-              logEvent('Drive GET auth failed: ' + errMsg, 'err');
-            } else {
-              renderDriveState('Drive error: ' + errMsg, 'cors-err', 'Error', 'err');
-              logEvent('Drive GET error: ' + errMsg, 'err');
-            }
-            return;
-          }
-
-          const list = Array.isArray(data)
-            ? data
-            : (Array.isArray(data.clips) ? data.clips : (Array.isArray(data.files) ? data.files : []));
-
-          const cutoff = Date.now() - RETENTION_HOURS * 3600 * 1000;
-          const filtered = list.filter(function (item) {
-            const ts = item.time || item.createdAt || item.timestamp || item.date;
-            if (!ts) return true;
-            const parsed = Date.parse(ts);
-            return isNaN(parsed) ? true : parsed >= cutoff;
-          });
-
-          state.driveClips = filtered;
-
-          if (!filtered.length) {
-            renderDriveState('Empty — no backup clips found in the last 36 hours.', '', 'Empty', '');
-            logEvent('Drive list loaded: 0 clips (36h)');
-            return;
-          }
-
-          setBadge(el.driveListStatusBadge, filtered.length + ' clip' + (filtered.length > 1 ? 's' : ''), 'ok');
-          el.driveClipsContainer.innerHTML = '';
-
-          filtered.forEach(function (clip) {
-            const row = document.createElement('div');
-            row.className = 'clip-row';
-            const label = clip.name || clip.filename || clip.fileId || clip.id || 'Motion Clip';
-            const rawTs = clip.time || clip.createdAt || clip.timestamp;
-            const when = rawTs ? new Date(rawTs).toLocaleString() : 'Within 36h';
-            const typeTag = clip.type ? ' · ' + clip.type : '';
-            const sz = clip.size ? ' · ' + formatBytes(Number(clip.size)) : '';
-
-            const info = document.createElement('div');
-            info.className = 'clip-info';
-            info.innerHTML =
-              '<div class="clip-name">' + escapeHtml(label) + '</div>' +
-              '<div class="clip-meta">' + escapeHtml(when + typeTag + sz) + '</div>';
-
-            const actions = document.createElement('div');
-            actions.className = 'clip-actions';
-
-            const previewUrl = buildDrivePreviewUrl(clip);
-            const directUrl = buildDriveDirectUrl(clip);
-
-            const playBtn = document.createElement('button');
-            playBtn.type = 'button';
-            playBtn.className = 'btn btn-sm btn-primary';
-            playBtn.textContent = '▶ Play';
-            playBtn.addEventListener('click', function () {
-              openClipModal({
-                title: label,
-                fileId: clip.fileId || clip.id || '',
-                videoUrl: previewUrl ? '' : directUrl,
-                iframeUrl: previewUrl,
-                downloadUrl: directUrl,
-                meta: when + typeTag + sz
-              });
-            });
-
-            actions.appendChild(playBtn);
-            row.appendChild(info);
-            row.appendChild(actions);
-            el.driveClipsContainer.appendChild(row);
-          });
-
-          logEvent('Drive list loaded: ' + filtered.length + ' clip(s)', 'ok');
-        } catch (err) {
-          if (err && err.name === 'TypeError') {
-            renderDriveState('CORS / Network error — could not reach Apps Script. Ensure Web App is deployed as "Anyone" with CORS support.', 'cors-err', 'CORS', 'warn');
-            logEvent('Drive GET CORS/Network error', 'warn');
-          } else {
-            renderDriveState('Load error: ' + (err.message || 'Unknown error'), 'cors-err', 'Error', 'err');
-            logEvent('Drive GET error: ' + (err.message || 'Unknown'), 'err');
-          }
-        } finally {
-          state.driveLoading = false;
-          el.refreshDriveBtn.disabled = false;
-        }
-      }
-
       /* ---------------- Modal Video Player ---------------- */
-      function base64ToBlob(b64, mimeType) {
-        const clean = String(b64 || '').replace(/\s+/g, '');
-        const binStr = atob(clean);
-        const len = binStr.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-          bytes[i] = binStr.charCodeAt(i);
-        }
-        return new Blob([bytes], { type: mimeType || 'video/webm' });
-      }
-
       function revokeModalBlob() {
         if (state.modalBlobUrl) {
           try { URL.revokeObjectURL(state.modalBlobUrl); } catch (_) {}
           state.modalBlobUrl = '';
-        }
-      }
-
-      async function tryLoadInstantDriveVideo(fileId, reqId, baseMeta, onFallback) {
-        try {
-          el.modalMeta.textContent = 'Loading clip directly…';
-          const url = GAS_WEB_APP_URL +
-            '?action=video' +
-            '&fileId=' + encodeURIComponent(fileId) +
-            '&user=' + encodeURIComponent(state.username) +
-            '&pass=' + encodeURIComponent(state.password) +
-            '&_t=' + Date.now();
-          const res = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' });
-          if (reqId !== state.modalReqId) return;
-          if (!res.ok) { onFallback(); return; }
-          const data = await res.json();
-          if (reqId !== state.modalReqId) return;
-          if (data && data.ok === true && data.videoBase64) {
-            revokeModalBlob();
-            const blob = base64ToBlob(data.videoBase64, data.mimeType || 'video/webm');
-            const blobUrl = URL.createObjectURL(blob);
-            state.modalBlobUrl = blobUrl;
-            el.modalIframe.classList.add('hidden');
-            el.modalIframe.src = '';
-            el.modalVideo.classList.remove('hidden');
-            el.modalVideo.onerror = onFallback;
-            el.modalVideo.src = blobUrl;
-            el.modalVideo.play().catch(function () {});
-            el.modalMeta.textContent = baseMeta + ' · Instant stream (' + formatBytes(blob.size) + ')';
-            return;
-          }
-          onFallback();
-        } catch (_) {
-          if (reqId === state.modalReqId) onFallback();
         }
       }
 
@@ -3341,9 +3599,26 @@
           el.modalDownloadLink.classList.add('hidden');
         }
 
+        if (opts.isHistory) {
+          el.modalPrevBtn.classList.remove('hidden');
+          el.modalNextBtn.classList.remove('hidden');
+          el.modalSpeedBtn.classList.remove('hidden');
+          el.modalSpeedBtn.textContent = state.modalPlaybackRate + '×';
+        } else {
+          state.historyPlayingId = '';
+          el.modalPrevBtn.classList.add('hidden');
+          el.modalNextBtn.classList.add('hidden');
+          el.modalSpeedBtn.classList.add('hidden');
+        }
+
         el.modalVideo.classList.remove('hidden');
         el.modalIframe.classList.add('hidden');
         el.modalIframe.src = '';
+        el.modalVideo.onended = function () {
+          if (opts.isHistory && state.historyAutoPlay) {
+            stepHistorySegment('next');
+          }
+        };
         el.playerModal.classList.remove('hidden');
 
         const fallbackToIframe = function () {
@@ -3361,9 +3636,6 @@
         if (opts.videoUrl) {
           el.modalVideo.src = opts.videoUrl;
           el.modalVideo.play().catch(function () {});
-        } else if (opts.fileId && state.username && state.password) {
-          el.modalVideo.classList.add('hidden');
-          tryLoadInstantDriveVideo(opts.fileId, reqId, baseMeta, fallbackToIframe);
         } else if (opts.iframeUrl) {
           fallbackToIframe();
         }
@@ -3371,7 +3643,11 @@
 
       function closeClipModal() {
         state.modalReqId++;
+        state.historyPlayingId = '';
         el.playerModal.classList.add('hidden');
+        el.modalPrevBtn.classList.add('hidden');
+        el.modalNextBtn.classList.add('hidden');
+        el.modalSpeedBtn.classList.add('hidden');
         try {
           el.modalVideo.pause();
           el.modalVideo.removeAttribute('src');
@@ -3540,12 +3816,49 @@
           updateMonitorUI();
         });
 
-        // Drive clips & session clips
-        el.refreshDriveBtn.addEventListener('click', function () {
-          loadDriveClips();
-        });
+        // Local clips & 6h timeline
         el.clearSessionClipsBtn.addEventListener('click', function () {
           clearSessionClips();
+        });
+        el.refreshHistoryBtn.addEventListener('click', function () {
+          if (sendMonitorCmd('listHistory')) {
+            setBadge(el.historyStatusBadge, 'Loading…', 'warn');
+          }
+        });
+        el.historyAutoBtn.addEventListener('click', function () {
+          state.historyAutoPlay = !state.historyAutoPlay;
+          saveState();
+          updateHistoryAutoBtn();
+        });
+        el.modalPrevBtn.addEventListener('click', function () {
+          stepHistorySegment('prev');
+        });
+        el.modalNextBtn.addEventListener('click', function () {
+          stepHistorySegment('next');
+        });
+        el.modalSpeedBtn.addEventListener('click', function () {
+          const speeds = [1, 1.5, 2];
+          const next = speeds[(speeds.indexOf(state.modalPlaybackRate) + 1) % speeds.length];
+          state.modalPlaybackRate = next;
+          el.modalVideo.playbackRate = next;
+          el.modalSpeedBtn.textContent = next + '×';
+        });
+        el.tgSaveBtn.addEventListener('click', function () {
+          state.tgBotToken = el.tgBotToken.value.trim();
+          state.tgChatId = el.tgChatId.value.trim();
+          saveState();
+          const ok = Boolean(state.tgBotToken && state.tgChatId);
+          setBadge(el.tgStatusBadge, ok ? 'Saved' : 'Not set', ok ? 'ok' : '');
+          if (state.mode === 'monitor' && state.monDataConn && state.monDataConn.open) {
+            try {
+              state.monDataConn.send({ type: 'cmd', action: 'setTelegram', token: state.tgBotToken, chatId: state.tgChatId });
+              setBadge(el.tgStatusBadge, ok ? 'Synced' : 'Cleared', ok ? 'ok' : '');
+            } catch (_) {}
+          }
+          toast(ok ? 'Telegram settings saved & synced' : 'Telegram settings cleared', 'ok');
+        });
+        el.tgTestBtn.addEventListener('click', function () {
+          sendTelegramTest();
         });
 
         // Log & manual reconnect
@@ -3624,6 +3937,10 @@
 
         el.credUsername.value = state.username;
         el.credPassword.value = state.password;
+        if (el.tgBotToken) el.tgBotToken.value = state.tgBotToken;
+        if (el.tgChatId) el.tgChatId.value = state.tgChatId;
+        updateHistoryAutoBtn();
+        if (state.tgBotToken && state.tgChatId) setBadge(el.tgStatusBadge, 'Saved', 'ok');
 
         updateClocks();
         state.clockTimer = setInterval(updateClocks, 1000);
