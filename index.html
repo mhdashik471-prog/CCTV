@@ -1367,6 +1367,8 @@
         monRecTickTimer: null,
         monRecMime: '',
         monMotionHideTimer: null,
+        monMotionLogAt: 0,
+        monLastUploadedKey: '',
         monReconnectTimer: null,
         monReconnectAttempt: 0,
         monSessionId: Math.random().toString(36).slice(2, 6),
@@ -2561,8 +2563,13 @@
           const reader = new FileReader();
           reader.onloadend = function () {
             const res = String(reader.result || '');
-            const idx = res.indexOf(',');
-            resolve(idx !== -1 ? res.slice(idx + 1) : res);
+            const marker = ';base64,';
+            const markerIdx = res.indexOf(marker);
+            let b64 = markerIdx !== -1
+              ? res.slice(markerIdx + marker.length)
+              : res.slice(res.lastIndexOf(',') + 1);
+            b64 = b64.replace(/\s+/g, '');
+            resolve(b64);
           };
           reader.onerror = function () { reject(new Error('Failed to encode clip to Base64')); };
           reader.readAsDataURL(blob);
@@ -2594,11 +2601,12 @@
 
         try {
           const base64Data = await blobToBase64(blob);
+          const cleanMime = String(blob.type || ('video/' + ext)).split(';')[0].trim() || ('video/' + ext);
           const payload = {
             user: state.username,
             pass: state.password,
             videoBase64: base64Data,
-            mimeType: blob.type || ('video/' + ext),
+            mimeType: cleanMime,
             type: 'Motion',
             filename: filename,
             durationSec: durationSec,
@@ -2846,6 +2854,10 @@
             } else if (data.type === 'motion') {
               el.monMotionBadge.classList.remove('hidden');
               el.monMotionBadge.textContent = '⚡ MOTION ' + (data.score ? data.score + '%' : '');
+              if (Date.now() - state.monMotionLogAt > 5000) {
+                state.monMotionLogAt = Date.now();
+                logEvent('Motion detected (' + (data.score || 0) + '%)', 'warn');
+              }
               if (state.monMotionHideTimer) clearTimeout(state.monMotionHideTimer);
               state.monMotionHideTimer = setTimeout(function () {
                 el.monMotionBadge.classList.add('hidden');
@@ -2897,6 +2909,11 @@
             ? 'Drive: ' + s.uploadDetail
             : 'Drive: ' + s.uploadStatus;
           el.monDriveSyncBadge.classList.remove('hidden');
+          if (s.uploadStatus === 'Uploaded' && s.uploadDetail && s.uploadDetail !== state.monLastUploadedKey) {
+            state.monLastUploadedKey = s.uploadDetail;
+            logEvent('New backup clip uploaded: ' + s.uploadDetail, 'ok');
+            loadDriveClips();
+          }
         }
         updateMonitorUI();
       }
