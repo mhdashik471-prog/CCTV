@@ -1375,6 +1375,8 @@
         sessionClips: [],
         driveClips: [],
         driveLoading: false,
+        modalBlobUrl: '',
+        modalReqId: 0,
         resizeObserver: null,
         clockTimer: null,
         credDebounceTimer: null,
@@ -3242,6 +3244,7 @@
             playBtn.addEventListener('click', function () {
               openClipModal({
                 title: label,
+                fileId: clip.fileId || clip.id || '',
                 videoUrl: previewUrl ? '' : directUrl,
                 iframeUrl: previewUrl,
                 downloadUrl: directUrl,
@@ -3271,9 +3274,64 @@
       }
 
       /* ---------------- Modal Video Player ---------------- */
+      function base64ToBlob(b64, mimeType) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const binStr = atob(clean);
+        const len = binStr.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mimeType || 'video/webm' });
+      }
+
+      function revokeModalBlob() {
+        if (state.modalBlobUrl) {
+          try { URL.revokeObjectURL(state.modalBlobUrl); } catch (_) {}
+          state.modalBlobUrl = '';
+        }
+      }
+
+      async function tryLoadInstantDriveVideo(fileId, reqId, baseMeta, onFallback) {
+        try {
+          el.modalMeta.textContent = 'Loading clip directly…';
+          const url = GAS_WEB_APP_URL +
+            '?action=video' +
+            '&fileId=' + encodeURIComponent(fileId) +
+            '&user=' + encodeURIComponent(state.username) +
+            '&pass=' + encodeURIComponent(state.password) +
+            '&_t=' + Date.now();
+          const res = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' });
+          if (reqId !== state.modalReqId) return;
+          if (!res.ok) { onFallback(); return; }
+          const data = await res.json();
+          if (reqId !== state.modalReqId) return;
+          if (data && data.ok === true && data.videoBase64) {
+            revokeModalBlob();
+            const blob = base64ToBlob(data.videoBase64, data.mimeType || 'video/webm');
+            const blobUrl = URL.createObjectURL(blob);
+            state.modalBlobUrl = blobUrl;
+            el.modalIframe.classList.add('hidden');
+            el.modalIframe.src = '';
+            el.modalVideo.classList.remove('hidden');
+            el.modalVideo.onerror = onFallback;
+            el.modalVideo.src = blobUrl;
+            el.modalVideo.play().catch(function () {});
+            el.modalMeta.textContent = baseMeta + ' · Instant stream (' + formatBytes(blob.size) + ')';
+            return;
+          }
+          onFallback();
+        } catch (_) {
+          if (reqId === state.modalReqId) onFallback();
+        }
+      }
+
       function openClipModal(opts) {
+        const reqId = ++state.modalReqId;
+        revokeModalBlob();
+        const baseMeta = opts.meta || '';
         el.modalTitle.textContent = opts.title || 'Clip Player';
-        el.modalMeta.textContent = opts.meta || '';
+        el.modalMeta.textContent = baseMeta;
 
         if (opts.downloadUrl) {
           el.modalDownloadLink.href = opts.downloadUrl;
@@ -3286,8 +3344,11 @@
         el.modalVideo.classList.remove('hidden');
         el.modalIframe.classList.add('hidden');
         el.modalIframe.src = '';
+        el.playerModal.classList.remove('hidden');
 
         const fallbackToIframe = function () {
+          if (reqId !== state.modalReqId) return;
+          el.modalMeta.textContent = baseMeta;
           if (opts.iframeUrl) {
             el.modalVideo.pause();
             el.modalVideo.classList.add('hidden');
@@ -3300,20 +3361,23 @@
         if (opts.videoUrl) {
           el.modalVideo.src = opts.videoUrl;
           el.modalVideo.play().catch(function () {});
+        } else if (opts.fileId && state.username && state.password) {
+          el.modalVideo.classList.add('hidden');
+          tryLoadInstantDriveVideo(opts.fileId, reqId, baseMeta, fallbackToIframe);
         } else if (opts.iframeUrl) {
           fallbackToIframe();
         }
-
-        el.playerModal.classList.remove('hidden');
       }
 
       function closeClipModal() {
+        state.modalReqId++;
         el.playerModal.classList.add('hidden');
         try {
           el.modalVideo.pause();
           el.modalVideo.removeAttribute('src');
           el.modalVideo.load();
         } catch (_) {}
+        revokeModalBlob();
         el.modalIframe.src = '';
         el.modalIframe.classList.add('hidden');
         el.modalVideo.classList.remove('hidden');
