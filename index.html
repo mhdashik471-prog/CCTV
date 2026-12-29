@@ -2,884 +2,3548 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090d16" />
-  <title>CamGuard — Camera & Monitor</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090f1d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CamGuard</title>
   <style>
     :root {
-      --bg: #090d16;
-      --surface: #111827;
-      --surface-2: #1f2937;
-      --line: rgba(148, 163, 184, 0.18);
-      --text: #f8fafc;
+      --bg: #070d19;
+      --bg-elevated: #0d1526;
+      --surface: #111c33;
+      --surface-2: #172541;
+      --surface-hover: #1e3054;
+      --border: #243554;
+      --border-soft: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #2563eb;
+      --accent-strong: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.15);
       --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
       --warn: #f59e0b;
-      --bad: #ef4444;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.16);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --sat: env(safe-area-inset-top, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      height: 100dvh;
+      width: 100%;
       background: var(--bg);
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      touch-action: manipulation;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+      touch-action: manipulation;
+    }
+
+    button {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* App Shell */
+    .app-shell {
       min-height: 100dvh;
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      overscroll-behavior: none;
-    }
-    body {
-      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      padding-top: var(--sat);
+      padding-right: var(--sar);
+      padding-bottom: var(--sab);
+      padding-left: var(--sal);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.10), transparent 36%),
+        radial-gradient(circle at 88% 100%, rgba(34, 197, 94, 0.06), transparent 38%),
+        var(--bg);
     }
-    .app { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: 12px; }
 
+    /* Top Header */
     .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 14px; border-radius: 16px;
-      background: var(--surface); border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(13, 21, 38, 0.9);
+      border-bottom: 1px solid var(--border-soft);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      flex-shrink: 0;
     }
-    .brand { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.4px; }
-    .os-pill { font-size: 0.75rem; color: var(--muted); background: var(--surface-2); padding: 4px 10px; border-radius: 999px; }
 
-    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-soft);
+      white-space: nowrap;
+      max-width: 55vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+      animation: pulseOk 2s infinite;
+    }
+
+    .dot.warn {
+      background: var(--warn);
+      box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6);
+      animation: pulseWarn 1.6s infinite;
+    }
+
+    .dot.err {
+      background: var(--err);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
+    }
+
+    .dot.rec {
+      background: var(--err);
+      animation: blinkRec 0.9s infinite;
+    }
+
+    @keyframes pulseOk {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+      70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    @keyframes pulseWarn {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+
+    @keyframes blinkRec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    /* Notice / Environment Banner */
+    .notice-bar {
+      margin: 10px 14px 0;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-soft);
+    }
+
+    .notice-bar.warn {
+      background: var(--warn-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+
+    .notice-bar.err {
+      background: var(--err-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .notice-bar.ok {
+      background: var(--ok-soft);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #bbf7d0;
+    }
+
+    /* Main Container */
+    .main {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    /* Mode Switcher (Strictly 2 Modes) */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--bg-elevated);
+      padding: 5px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-soft);
+    }
+
     .mode-btn {
-      padding: 14px 12px; border-radius: 14px; border: 1px solid var(--line);
-      background: var(--surface); color: var(--text); font-size: 0.95rem; font-weight: 700;
-      cursor: pointer; touch-action: manipulation; transition: 0.15s ease;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.16s ease;
+      min-height: 44px;
     }
+
+    .mode-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
     .mode-btn.active {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(37, 99, 235, 0.28));
-      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(37, 99, 235, 0.22));
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.18);
     }
 
+    /* Card */
     .card {
-      display: none; flex-direction: column; gap: 12px;
-      padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
     }
-    .card.active { display: flex; }
 
-    .creds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .creds input {
-      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
-      background: var(--bg); color: var(--text); font-size: 0.95rem; outline: none;
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
     }
-    .creds input:focus { border-color: var(--accent); }
 
-    .status {
-      display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted);
-      padding: 8px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; }
-    .dot.live { background: var(--ok); }
-    .dot.err { background: var(--bad); }
 
-    .stage {
-      position: relative; width: 100%; height: 68dvh; min-height: 300px; max-height: 760px;
-      background: #000; border-radius: 14px; overflow: hidden;
-      display: flex; align-items: center; justify-content: center;
-      border: 1px solid var(--line);
+    /* Auth Card */
+    .auth-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
-    .stage:fullscreen, .stage:-webkit-full-screen {
-      width: 100vw; height: 100vh; max-height: none; border-radius: 0; border: none;
+
+    @media (max-width: 560px) {
+      .auth-grid {
+        grid-template-columns: 1fr;
+      }
     }
-    video {
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.45px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      min-height: 42px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .input.with-eye {
+      padding-right: 44px;
+    }
+
+    .eye-btn {
       position: absolute;
-      object-fit: contain;
-      transform-origin: center center;
-      transition: transform 0.2s ease;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      display: grid;
+      place-items: center;
     }
-    #camVideo { width: 100%; height: 100%; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+    .eye-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .channel-meta {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .mono-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: var(--accent);
+      font-size: 11px;
+    }
+
+    /* Buttons */
     .btn {
-      padding: 12px 10px; border-radius: 12px; border: 1px solid var(--line);
-      background: var(--surface-2); color: var(--text); font-size: 0.86rem; font-weight: 700;
-      cursor: pointer; touch-action: manipulation;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 13px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
     }
-    .btn.primary { background: var(--accent-2); border-color: var(--accent); }
-    .btn.on { background: var(--accent); color: #06101d; border-color: var(--accent); }
-    .btn.danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
-    .btn.danger.on { background: var(--bad); color: #fff; }
 
-    .section-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      border-top: 1px solid var(--line); padding-top: 10px;
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: #36507d;
     }
-    .section-title { font-size: 0.84rem; color: var(--muted); font-weight: 700; }
 
-    .clips { display: flex; flex-direction: column; gap: 6px; }
-    .clip {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 9px 12px; border-radius: 10px; background: var(--bg); font-size: 0.82rem;
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
     }
-    .clip-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .clip-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .clip-time { font-size: 0.74rem; color: var(--muted); }
-    .clip-actions { display: flex; gap: 8px; flex: 0 0 auto; }
-    .clip a { color: var(--accent); text-decoration: none; font-weight: 700; }
 
-    .player-modal {
-      display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92);
-      z-index: 99990; padding: 16px; align-items: center; justify-content: center;
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
-    .player-modal.show { display: flex; }
-    .player-box {
-      width: 100%; max-width: 780px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
-    }
-    .player-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 0.88rem; font-weight: 700;
-    }
-    .player-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
 
-    #blackout {
-      display: none; position: fixed; inset: 0; background: #000; z-index: 99999;
-      color: #334155; align-items: center; justify-content: center; font-size: 0.85rem; user-select: none;
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #fff;
     }
-    #blackout.show { display: flex; }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.28);
+    }
+
+    .btn-ok {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #bbf7d0;
+    }
+
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .btn.active-ok {
+      background: var(--ok-soft);
+      border-color: var(--ok);
+      color: #dcfce7;
+    }
+
+    .btn.active-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: #fef3c7;
+    }
+
+    .btn.active-danger {
+      background: var(--err-soft);
+      border-color: var(--err);
+      color: #fee2e2;
+      animation: pulseBorder 1.1s infinite;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+    }
+
+    .btn-sm {
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    /* Video Stages */
+    .stage {
+      position: relative;
+      width: 100%;
+      background: #02050c;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      min-height: 240px;
+    }
+
+    .cam-stage {
+      aspect-ratio: 16 / 9;
+      max-height: 56dvh;
+    }
+
+    .cam-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+      transition: opacity 0.2s ease;
+    }
+
+    .cam-stage video.powersave-hidden {
+      opacity: 0;
+    }
+
+    .mon-stage {
+      height: min(56dvh, 520px);
+      min-height: 260px;
+      background: #000;
+    }
+
+    .mon-stage:fullscreen,
+    .mon-stage:-webkit-full-screen {
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      border: none !important;
+      background: #000 !important;
+    }
+
+    .mon-stage video {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: block;
+      background: #000;
+      transform-origin: center center;
+    }
+
+    .stage-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      text-align: center;
+      padding: 20px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.35), rgba(2, 5, 12, 0.92));
+    }
+
+    .stage-empty .big-ico {
+      font-size: 32px;
+      opacity: 0.7;
+    }
+
+    /* Overlay HUD inside stages */
+    .stage-hud-top,
+    .stage-hud-bottom {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .stage-hud-top { top: 10px; }
+    .stage-hud-bottom { bottom: 10px; }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(7, 13, 25, 0.74);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .hud-pill.motion {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #fef3c7;
+    }
+
+    .hud-pill.rec {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: rgba(239, 68, 68, 0.75);
+      color: #fee2e2;
+    }
+
+    .hud-pill.clickable {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    /* Camera Mode: Strictly 4 Buttons */
+    .cam-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 560px) {
+      .cam-controls {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .cam-controls .btn {
+      min-height: 50px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    /* Monitor Mode: 9 Controls */
+    .mon-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 780px) {
+      .mon-controls {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .mon-controls .btn {
+      min-height: 48px;
+      font-size: 12.5px;
+      padding: 8px 8px;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ctrl-ico {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    /* Status Grid */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+    }
+
+    .meta-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meta-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .meta-val {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Motion meter */
+    .meter-track {
+      height: 6px;
+      width: 100%;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+      margin-top: 6px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ok), var(--warn), var(--err));
+      transition: width 0.14s linear;
+    }
+
+    /* Clips Lists */
+    .clips-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .clip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+    }
+
+    .clip-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .clip-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .clip-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .clip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      padding: 16px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 12.5px;
+      text-align: center;
+    }
+
+    .empty-state.auth-err {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: var(--err-soft);
+      color: #fecaca;
+    }
+
+    .empty-state.cors-err {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: var(--warn-soft);
+      color: #fde68a;
+    }
+
+    /* Two-column panels on wide screens */
+    .split-panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 780px) {
+      .split-panels {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Activity Log */
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      max-height: 130px;
+      overflow-y: auto;
+      color: var(--text-soft);
+    }
+
+    .log-line {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-line.err { color: #fca5a5; }
+    .log-line.warn { color: #fde68a; }
+    .log-line.ok { color: #86efac; }
+
+    /* Black Screen Overlay (OLED Saver) */
+    .black-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: none;
+      touch-action: manipulation;
+    }
+
+    .black-hint {
+      color: rgba(148, 163, 184, 0.55);
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      transition: opacity 0.8s ease;
+      pointer-events: none;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    .black-hint.faded {
+      opacity: 0;
+    }
+
+    /* Modal Player */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(2, 6, 15, 0.86);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, var(--sat)) max(14px, var(--sar)) max(14px, var(--sab)) max(14px, var(--sal));
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 780px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      max-height: 90dvh;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .modal-body {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      max-height: 68dvh;
+      overflow: hidden;
+    }
+
+    .modal-body video,
+    .modal-body iframe {
+      width: 100%;
+      height: min(65dvh, 480px);
+      border: 0;
+      display: block;
+      background: #000;
+    }
+
+    .modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: calc(18px + var(--sab));
+      transform: translateX(-50%);
+      z-index: 1200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      max-width: 92vw;
+    }
+
+    .toast {
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--border);
+      color: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.ok { border-color: rgba(34, 197, 94, 0.65); color: #dcfce7; }
+    .toast.warn { border-color: rgba(245, 158, 11, 0.65); color: #fef3c7; }
+    .toast.err { border-color: rgba(239, 68, 68, 0.65); color: #fee2e2; }
+
+    /* Offscreen processing canvas */
+    #motionCanvas {
+      display: none;
+    }
+
+    /* Audio element for incoming two-way talk on Camera Mode */
+    #camTalkAudio {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Compact helper text */
+    .sub-status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+    }
+
+    .badge.ok { background: var(--ok-soft); border-color: rgba(34, 197, 94, 0.45); color: #bbf7d0; }
+    .badge.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .badge.err { background: var(--err-soft); border-color: rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+    @media (max-width: 480px) {
+      .topbar { padding: 8px 12px; }
+      .main { padding: 10px 10px 18px; }
+      .brand-sub { display: none; }
+    }
   </style>
 </head>
 <body>
-  <div id="appRoot" class="app">
-    <div class="topbar">
-      <div class="brand">CamGuard</div>
-      <div id="osBadge" class="os-pill">Ready</div>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🛡️</div>
+        <div class="brand-text">
+          <div class="brand-name">CamGuard</div>
+          <div class="brand-sub">Private Live Security &amp; Backup</div>
+        </div>
+      </div>
+      <div class="status-pill" id="globalStatusPill" role="status" aria-live="polite">
+        <span class="dot" id="globalStatusDot"></span>
+        <span id="globalStatusText">Ready</span>
+      </div>
+    </header>
+
+    <!-- Environment / Runtime Warning Banner -->
+    <div id="envBanner" class="notice-bar warn hidden" role="alert">
+      <span id="envBannerIcon">⚠️</span>
+      <span id="envBannerText"></span>
     </div>
 
-    <div class="modes">
-      <button type="button" id="tabCam" class="mode-btn active">📷 Camera Mode</button>
-      <button type="button" id="tabMonitor" class="mode-btn">🖥️ Monitor Mode</button>
-    </div>
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Mode Selector (Two Modes Only) -->
+      <nav class="mode-switch" aria-label="Operating Mode">
+        <button type="button" id="modeCameraBtn" class="mode-btn">📷 Camera Mode</button>
+        <button type="button" id="modeMonitorBtn" class="mode-btn">🖥️ Monitor Mode</button>
+      </nav>
 
-    <section id="secCam" class="card active">
-      <div class="creds">
-        <input id="camUser" type="text" placeholder="Username" autocomplete="username" />
-        <input id="camPass" type="password" placeholder="Password" autocomplete="current-password" />
-      </div>
-      <div class="status"><span id="camDot" class="dot"></span><span id="camMsg">Enter Username & Password, then Start</span></div>
-      <div id="camStage" class="stage">
-        <video id="camVideo" autoplay playsinline muted></video>
-      </div>
-      <div class="grid">
-        <button type="button" id="btnStartCam" class="btn primary">▶ Start</button>
-        <button type="button" id="btnStopCam" class="btn danger">⏹ Stop</button>
-        <button type="button" id="btnCamBlack" class="btn">🌙 Black Screen</button>
-        <button type="button" id="btnCamPower" class="btn">🔋 Power Save</button>
-      </div>
-    </section>
+      <!-- Shared Persistent Credentials -->
+      <section class="card" aria-label="Account Credentials">
+        <div class="auth-grid">
+          <div class="field">
+            <label for="credUsername">Username</label>
+            <input id="credUsername" class="input" type="text" autocomplete="username" placeholder="Enter username" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="credPassword">Password</label>
+            <div class="input-wrap">
+              <input id="credPassword" class="input with-eye" type="password" autocomplete="current-password" placeholder="Enter password" />
+              <button type="button" id="togglePwdBtn" class="eye-btn" aria-label="Toggle password visibility" title="Show/Hide Password">👁️</button>
+            </div>
+          </div>
+        </div>
+        <div class="channel-meta">
+          <span>Channel: <span id="channelIdBadge" class="mono-chip">Enter credentials</span></span>
+          <span id="hashAlgoBadge" class="badge">Hash: —</span>
+          <span id="peerLibBadge" class="badge warn">PeerJS: Loading…</span>
+        </div>
+      </section>
 
-    <section id="secMonitor" class="card">
-      <div class="creds">
-        <input id="monUser" type="text" placeholder="Username" autocomplete="username" />
-        <input id="monPass" type="password" placeholder="Password" autocomplete="current-password" />
-      </div>
-      <div class="status"><span id="monDot" class="dot"></span><span id="monMsg">Enter same Username & Password to Connect</span></div>
-      <button type="button" id="btnConnectMon" class="btn primary">🔗 Connect</button>
-      <div id="monStage" class="stage">
-        <video id="monVideo" autoplay playsinline controls></video>
-      </div>
-      <div class="grid">
-        <button type="button" id="btnMonTalk" class="btn">🎤 Talk</button>
-        <button type="button" id="btnMonFlip" class="btn">🔄 Flip Cam</button>
-        <button type="button" id="btnMonFlash" class="btn">🔦 Flash</button>
-        <button type="button" id="btnMonRotate" class="btn">↻ Rotate 90°</button>
-        <button type="button" id="btnMonFull" class="btn">⛶ Fullscreen</button>
-        <button type="button" id="btnMonPower" class="btn">🔋 Power Save</button>
-        <button type="button" id="btnMonMotion" class="btn">🏃 Auto Motion Rec</button>
-        <button type="button" id="btnMonRec" class="btn danger">⏺ Record</button>
-        <button type="button" id="btnMonSiren" class="btn danger">🚨 Siren</button>
-      </div>
+      <!-- ==================== CAMERA MODE ==================== -->
+      <section id="cameraView" class="hidden" aria-label="Camera Mode">
+        <div class="card" style="padding: 10px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="stage cam-stage" id="camStage">
+            <video id="camVideo" autoplay playsinline muted></video>
+            <audio id="camTalkAudio" autoplay playsinline></audio>
+            <div class="stage-empty" id="camEmpty">
+              <div class="big-ico">📷</div>
+              <div id="camEmptyText">Enter Username &amp; Password, then tap Start.</div>
+            </div>
 
-      <div class="section-head">
-        <div class="section-title">Drive Motion Backup (36h Auto-Delete)</div>
-        <button type="button" id="btnSyncClips" class="btn" style="padding:7px 12px;font-size:0.78rem;">↻ Load Backup</button>
-      </div>
-      <div id="driveClipList" class="clips">
-        <span style="font-size:0.8rem;color:var(--muted);">Connect or click Load Backup.</span>
-      </div>
+            <div class="stage-hud-top">
+              <span class="hud-pill"><span class="dot" id="camDot"></span> <span id="camStateBadge">Idle</span></span>
+              <span class="hud-pill hidden" id="camMotionBadge">⚡ MOTION</span>
+              <span class="hud-pill rec hidden" id="camRecBadge"><span class="dot rec"></span> <span id="camRecText">REC 0s</span></span>
+            </div>
 
-      <div class="section-head">
-        <div class="section-title">Session Clips</div>
-      </div>
-      <div id="clipList" class="clips">
-        <span style="font-size:0.8rem;color:var(--muted);">No clips yet.</span>
-      </div>
-    </section>
+            <div class="stage-hud-bottom">
+              <span class="hud-pill" id="camClock">--:--:--</span>
+              <span class="hud-pill" id="camViewerBadge">Viewers: 0</span>
+              <span class="hud-pill hidden" id="camBatBadge">🔋 --%</span>
+            </div>
+          </div>
+
+          <!-- STRICTLY 4 BUTTONS IN CAMERA MODE -->
+          <div class="cam-controls" id="cameraControls">
+            <button type="button" id="camStartBtn" class="btn btn-primary">▶ Start</button>
+            <button type="button" id="camStopBtn" class="btn btn-danger" disabled>⏹ Stop</button>
+            <button type="button" id="camBlackBtn" class="btn">🌑 Black Screen</button>
+            <button type="button" id="camPowerSaveBtn" class="btn">🔋 Power Save</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 12px;">
+          <div class="card-header">
+            <div class="card-title">Status &amp; Backup</div>
+            <span id="camUploadBadge" class="badge">Drive: Idle</span>
+          </div>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <span class="meta-label">Auto Motion Rec</span>
+              <span class="meta-val" id="camMotionSettingText">ON (15s max)</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Recorder Format</span>
+              <span class="meta-val" id="camMimeText">—</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Wake Lock</span>
+              <span class="meta-val" id="camWakeText">Off</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Last Backup</span>
+              <span class="meta-val" id="camUploadDetail">No uploads yet</span>
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <div class="channel-meta" style="margin-top: 0;">
+              <span>Motion Activity (64×36 Canvas)</span>
+              <span id="camMotionPct">0%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="camMotionMeter"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MONITOR MODE ==================== -->
+      <section id="monitorView" class="hidden" aria-label="Monitor Mode">
+        <div class="card" style="padding: 10px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="stage mon-stage" id="monitorStage">
+            <video id="monitorVideo" autoplay playsinline></video>
+            <div class="stage-empty" id="monEmpty">
+              <div class="big-ico">📡</div>
+              <div id="monEmptyText">Waiting for camera stream…</div>
+            </div>
+
+            <div class="stage-hud-top">
+              <span class="hud-pill"><span class="dot" id="monDot"></span> <span id="monStateBadge">Offline</span></span>
+              <span class="hud-pill hidden" id="monMotionBadge">⚡ MOTION</span>
+              <span class="hud-pill rec hidden" id="monRecBadge"><span class="dot rec"></span> <span id="monRecText">REC 0s</span></span>
+              <span class="hud-pill clickable" id="monMutePill" role="button" tabindex="0" title="Mute/Unmute Live Audio">🔊 Audio</span>
+            </div>
+
+            <div class="stage-hud-bottom">
+              <span class="hud-pill" id="monClock">--:--:--</span>
+              <span class="hud-pill" id="monRotBadge">0°</span>
+              <span class="hud-pill hidden" id="monCamBatBadge">🔋 --%</span>
+              <span class="hud-pill hidden" id="monDriveSyncBadge">Drive: Idle</span>
+            </div>
+          </div>
+
+          <!-- Monitor Controls (9 Controls) -->
+          <div class="mon-controls" id="monitorControls">
+            <button type="button" id="monTalkBtn" class="btn"><span class="ctrl-ico">🎙️</span><span>Talk</span></button>
+            <button type="button" id="monFlipBtn" class="btn"><span class="ctrl-ico">🔄</span><span>Flip Cam</span></button>
+            <button type="button" id="monFlashBtn" class="btn"><span class="ctrl-ico">🔦</span><span>Flash</span></button>
+            <button type="button" id="monRotateBtn" class="btn"><span class="ctrl-ico">↻</span><span>Rotate 90°</span></button>
+            <button type="button" id="monFullscreenBtn" class="btn"><span class="ctrl-ico">⛶</span><span>Fullscreen</span></button>
+            <button type="button" id="monPowerSaveBtn" class="btn"><span class="ctrl-ico">🔋</span><span>Power Save</span></button>
+            <button type="button" id="monAutoMotionBtn" class="btn active-ok"><span class="ctrl-ico">🏃</span><span>Auto Motion Rec</span></button>
+            <button type="button" id="monRecordBtn" class="btn"><span class="ctrl-ico">⏺</span><span>Record</span></button>
+            <button type="button" id="monSirenBtn" class="btn"><span class="ctrl-ico">🚨</span><span>Siren</span></button>
+          </div>
+        </div>
+
+        <div class="split-panels" style="margin-top: 12px;">
+          <!-- Google Drive 36h Backup Clips -->
+          <section class="card" aria-label="Drive Backup Clips">
+            <div class="card-header">
+              <div class="card-title">☁️ Drive Clips (36h)</div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span id="driveListStatusBadge" class="badge">Idle</span>
+                <button type="button" id="refreshDriveBtn" class="btn btn-sm btn-primary">↻ Load</button>
+              </div>
+            </div>
+            <div id="driveClipsContainer" class="clips-list">
+              <div class="empty-state">Enter Username &amp; Password and tap Load to view the last 36 hours of backup clips.</div>
+            </div>
+          </section>
+
+          <!-- Manual Session Clips (Local Download) -->
+          <section class="card" aria-label="Session Clips">
+            <div class="card-header">
+              <div class="card-title">🎞️ Session Clips</div>
+              <button type="button" id="clearSessionClipsBtn" class="btn btn-sm">Clear</button>
+            </div>
+            <div id="sessionClipsContainer" class="clips-list">
+              <div class="empty-state">Use the Record button to capture manual local clips for instant download.</div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Activity Log -->
+      <section class="card" aria-label="Activity Log">
+        <div class="card-header" style="margin-bottom: 6px;">
+          <div class="card-title">Event Log</div>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" id="reconnectBtn" class="btn btn-sm">Reconnect</button>
+            <button type="button" id="clearLogBtn" class="btn btn-sm">Clear</button>
+          </div>
+        </div>
+        <div id="logBox" class="log-box" role="log" aria-live="polite"></div>
+      </section>
+    </main>
   </div>
 
-  <div id="playerModal" class="player-modal">
-    <div class="player-box">
-      <div class="player-bar">
-        <span id="playerTitle">Clip Preview</span>
-        <button type="button" id="btnClosePlayer" class="btn" style="padding:6px 12px;font-size:0.78rem;">✕ Close</button>
+  <!-- Black Screen OLED Saver Overlay -->
+  <div id="blackOverlay" class="black-overlay hidden" role="dialog" aria-label="Black Screen Active">
+    <div id="blackHint" class="black-hint">Double-tap anywhere to restore screen</div>
+  </div>
+
+  <!-- Video Modal Player -->
+  <div id="playerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title" id="modalTitle">Clip Player</div>
+        <button type="button" id="closeModalBtn" class="btn btn-sm">✕ Close</button>
       </div>
-      <iframe id="playerFrame" class="player-frame" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+      <div class="modal-body" id="modalBody">
+        <video id="modalVideo" controls playsinline></video>
+        <iframe id="modalIframe" class="hidden" allow="autoplay; fullscreen" allowfullscreen></iframe>
+      </div>
+      <div class="modal-foot">
+        <span id="modalMeta">—</span>
+        <a id="modalDownloadLink" class="btn btn-sm btn-primary hidden" target="_blank" rel="noopener noreferrer" download>⬇ Download</a>
+      </div>
     </div>
   </div>
 
-  <div id="blackout">Double-tap to wake</div>
+  <!-- Toasts -->
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+  <!-- Offscreen motion detection canvas (64x36) -->
+  <canvas id="motionCanvas" width="64" height="36"></canvas>
 
   <script>
     (function () {
-      const GAS_URL = 'https://script.google.com/macros/s/AKfycbzzTCqq55vj_fUSaiYhYwONI12HXEtZzOVhEbDHsS2u0kj_O0XAvudTx27fEk6xnoap3g/exec';
-      const MAX_CLIP_MS = 15000;
+      'use strict';
 
-      function detectOS() {
-        const ua = navigator.userAgent || '';
-        const label = /android/i.test(ua) ? 'Android Web' : /iphone|ipad|ipod/i.test(ua) ? 'iOS Web' : 'Desktop Web';
-        const el = document.getElementById('osBadge');
-        if (el) el.textContent = label;
-      }
+      /* ---------------- Configuration ---------------- */
+      const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzzTCqq55vj_fUSaiYhYwONI12HXEtZzOVhEbDHsS2u0kj_O0XAvudTx27fEk6xnoap3g/exec';
+      const PEERJS_CDN_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      const STORAGE_KEY = 'camguard_state_v1';
+      const RETENTION_HOURS = 36;
+      const MOTION_W = 64;
+      const MOTION_H = 36;
+      const MOTION_PIXEL_THRESHOLD = 26;
+      const MOTION_RATIO_THRESHOLD = 0.06;
+      const MOTION_CLIP_MAX_MS = 15000;
+      const MOTION_COOLDOWN_MS = 4000;
+      const MOTION_WARMUP_MS = 1600;
+      const PEER_ICE_CONFIG = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      };
 
-      function setStatus(dotId, msgId, state, text) {
-        const dot = document.getElementById(dotId);
-        const msg = document.getElementById(msgId);
-        if (dot) dot.className = 'dot' + (state ? ' ' + state : '');
-        if (msg) msg.textContent = text;
-      }
-
-      window.addEventListener('error', function (e) {
-        const text = 'Safe guard: ' + ((e && e.message) ? e.message : 'Script error');
-        setStatus('camDot', 'camMsg', 'err', text);
-        setStatus('monDot', 'monMsg', 'err', text);
+      /* ---------------- Global Crash Guards ---------------- */
+      const pendingBootErrors = [];
+      window.onerror = function (msg, src, line, col) {
+        const text = 'Error: ' + String(msg || 'Unknown') + (line ? ' (L' + line + ')' : '');
+        if (typeof logEvent === 'function') {
+          logEvent(text, 'err');
+        } else {
+          pendingBootErrors.push(text);
+        }
+        return false;
+      };
+      window.addEventListener('unhandledrejection', function (ev) {
+        const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Promise rejected';
+        const text = 'Unhandled: ' + reason;
+        if (typeof logEvent === 'function') {
+          logEvent(text, 'err');
+        } else {
+          pendingBootErrors.push(text);
+        }
       });
 
-      function storageGet(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }
-      function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+      /* ---------------- Runtime State ---------------- */
+      const state = {
+        mode: null, // 'camera' | 'monitor'
+        username: '',
+        password: '',
+        channelId: '',
+        authToken: '',
+        hashAlgo: '—',
+        peerReady: false,
+        peerLoading: false,
+        peer: null,
 
-      function initCreds() {
-        const u = storageGet('cg_u');
-        const p = storageGet('cg_p');
-        ['camUser', 'monUser'].forEach(id => { const el = document.getElementById(id); if (el) el.value = u; });
-        ['camPass', 'monPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p; });
+        // Camera state
+        camActive: false,
+        camStream: null,
+        camFacing: 'environment',
+        camFlash: false,
+        camFlashSupported: null,
+        camSiren: false,
+        camBlack: false,
+        camBattery: null,
+        camPowerSave: false,
+        camAutoMotionRec: true,
+        camMotionActive: false,
+        camMotionTimer: null,
+        camMotionInterval: null,
+        camPrevFrame: null,
+        camWarmupUntil: 0,
+        camCooldownUntil: 0,
+        camRecorder: null,
+        camRecChunks: [],
+        camRecStartMs: 0,
+        camRecStopTimer: null,
+        camRecTickTimer: null,
+        camRecMime: '',
+        camLastMotionScore: 0,
+        camUploadStatus: 'Idle',
+        camUploadDetail: 'No uploads yet',
+        camUploadTone: '',
+        camWakeLock: null,
+        camMediaCalls: new Map(), // peerId -> MediaConnection
+        camDataConns: new Map(), // peerId -> DataConnection
+        camAuthedPeers: new Set(),
+        camTalkCall: null,
+        sirenCtx: null,
+        sirenOsc: null,
+        sirenGain: null,
+        sirenInterval: null,
+        blackLastTap: 0,
+        blackHintTimer: null,
+
+        // Monitor state
+        monConnected: false,
+        monDataConn: null,
+        monMediaCall: null,
+        monRemoteStream: null,
+        monTalkActive: false,
+        monTalkStream: null,
+        monTalkCall: null,
+        monMuted: false,
+        monRotation: 0,
+        monPowerSave: false,
+        monAutoMotionRec: true,
+        monFlash: false,
+        monFlashSupported: null,
+        monSiren: false,
+        monRecActive: false,
+        monRecorder: null,
+        monRecChunks: [],
+        monRecStartMs: 0,
+        monRecTickTimer: null,
+        monRecMime: '',
+        monMotionHideTimer: null,
+        monReconnectTimer: null,
+        monReconnectAttempt: 0,
+        monSessionId: Math.random().toString(36).slice(2, 6),
+        sessionClips: [],
+        driveClips: [],
+        driveLoading: false,
+        resizeObserver: null,
+        clockTimer: null,
+        credDebounceTimer: null,
+        lastCredKey: ''
+      };
+
+      const el = {};
+
+      function cacheElements() {
+        const ids = [
+          'globalStatusPill', 'globalStatusDot', 'globalStatusText',
+          'envBanner', 'envBannerIcon', 'envBannerText',
+          'modeCameraBtn', 'modeMonitorBtn',
+          'credUsername', 'credPassword', 'togglePwdBtn',
+          'channelIdBadge', 'hashAlgoBadge', 'peerLibBadge',
+          'cameraView', 'camStage', 'camVideo', 'camTalkAudio', 'camEmpty', 'camEmptyText',
+          'camDot', 'camStateBadge', 'camMotionBadge', 'camRecBadge', 'camRecText',
+          'camClock', 'camViewerBadge', 'camBatBadge',
+          'camStartBtn', 'camStopBtn', 'camBlackBtn', 'camPowerSaveBtn',
+          'camUploadBadge', 'camMotionSettingText', 'camMimeText', 'camWakeText', 'camUploadDetail',
+          'camMotionPct', 'camMotionMeter',
+          'monitorView', 'monitorStage', 'monitorVideo', 'monEmpty', 'monEmptyText',
+          'monDot', 'monStateBadge', 'monMotionBadge', 'monRecBadge', 'monRecText', 'monMutePill',
+          'monClock', 'monRotBadge', 'monCamBatBadge', 'monDriveSyncBadge',
+          'monTalkBtn', 'monFlipBtn', 'monFlashBtn', 'monRotateBtn', 'monFullscreenBtn',
+          'monPowerSaveBtn', 'monAutoMotionBtn', 'monRecordBtn', 'monSirenBtn',
+          'driveListStatusBadge', 'refreshDriveBtn', 'driveClipsContainer',
+          'sessionClipsContainer', 'clearSessionClipsBtn',
+          'logBox', 'reconnectBtn', 'clearLogBtn',
+          'blackOverlay', 'blackHint',
+          'playerModal', 'modalTitle', 'closeModalBtn', 'modalBody', 'modalVideo', 'modalIframe',
+          'modalMeta', 'modalDownloadLink',
+          'toastWrap', 'motionCanvas'
+        ];
+        ids.forEach(function (id) {
+          el[id] = document.getElementById(id);
+        });
       }
 
-      function syncCreds(u, p) {
-        storageSet('cg_u', u);
-        storageSet('cg_p', p);
-        ['camUser', 'monUser'].forEach(id => { const el = document.getElementById(id); if (el) el.value = u; });
-        ['camPass', 'monPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p; });
+      /* ---------------- Utilities ---------------- */
+      function nowTimeStr() {
+        try {
+          return new Date().toLocaleTimeString([], { hour12: false });
+        } catch (_) {
+          return '--:--:--';
+        }
       }
 
-      function getActiveCreds(preferCam) {
-        const cu = (document.getElementById('camUser').value || '').trim();
-        const cp = document.getElementById('camPass').value || '';
-        const mu = (document.getElementById('monUser').value || '').trim();
-        const mp = document.getElementById('monPass').value || '';
-        if (preferCam) return { u: cu || mu, p: cp || mp };
-        return { u: mu || cu, p: mp || cp };
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.round(sec || 0));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m > 0 ? m + 'm ' + r + 's' : r + 's';
       }
 
-      function fnvHash(str) {
-        let h1 = 0x811c9dc5, h2 = 0x01000193;
+      function formatBytes(bytes) {
+        if (!bytes || isNaN(bytes)) return '';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(2) + ' MB';
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function logEvent(msg, level) {
+        try {
+          if (!el.logBox) return;
+          const div = document.createElement('div');
+          div.className = 'log-line' + (level ? ' ' + level : '');
+          div.textContent = '[' + nowTimeStr() + '] ' + msg;
+          el.logBox.appendChild(div);
+          while (el.logBox.children.length > 100) {
+            el.logBox.removeChild(el.logBox.firstChild);
+          }
+          el.logBox.scrollTop = el.logBox.scrollHeight;
+        } catch (_) {}
+      }
+
+      function toast(msg, tone) {
+        try {
+          if (!el.toastWrap) return;
+          const node = document.createElement('div');
+          node.className = 'toast' + (tone ? ' ' + tone : '');
+          node.textContent = msg;
+          el.toastWrap.appendChild(node);
+          setTimeout(function () {
+            if (node.parentNode) node.parentNode.removeChild(node);
+          }, 3000);
+        } catch (_) {}
+      }
+
+      function setGlobalStatus(text, tone) {
+        if (el.globalStatusText) el.globalStatusText.textContent = text;
+        if (el.globalStatusDot) {
+          el.globalStatusDot.className = 'dot' + (tone ? ' ' + tone : '');
+        }
+      }
+
+      function setBadge(node, text, tone) {
+        if (!node) return;
+        node.textContent = text;
+        node.className = 'badge' + (tone ? ' ' + tone : '');
+      }
+
+      function showEnvNotice(text, tone) {
+        if (!el.envBanner) return;
+        if (!text) {
+          el.envBanner.classList.add('hidden');
+          return;
+        }
+        el.envBanner.className = 'notice-bar ' + (tone || 'warn');
+        el.envBannerText.textContent = text;
+        el.envBanner.classList.remove('hidden');
+      }
+
+      function detectEnvironment() {
+        const proto = location.protocol || '';
+        const host = location.hostname || '';
+        const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+        if (proto === 'file:') {
+          showEnvNotice('Opened via file:// — camera, mic, and Web Crypto SHA-256 usually require HTTPS or localhost. UI works in safe fallback mode (FNV-1a ID).', 'warn');
+        } else if (proto === 'http:' && !isLocal) {
+          showEnvNotice('Opened over insecure HTTP — browsers block camera/mic and SHA-256 outside HTTPS or localhost. Using FNV-1a fallback for channel ID.', 'warn');
+        } else {
+          showEnvNotice('', '');
+        }
+      }
+
+      /* ---------------- Persistent Storage Sync ---------------- */
+      function loadSavedState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (typeof data.username === 'string') state.username = data.username;
+          if (typeof data.password === 'string') state.password = data.password;
+          if (typeof data.powerSave === 'boolean') {
+            state.camPowerSave = data.powerSave;
+            state.monPowerSave = data.powerSave;
+          }
+          if (typeof data.autoMotionRec === 'boolean') {
+            state.camAutoMotionRec = data.autoMotionRec;
+            state.monAutoMotionRec = data.autoMotionRec;
+          }
+          if (typeof data.rotation === 'number') {
+            state.monRotation = ((data.rotation % 360) + 360) % 360;
+          }
+          if (data.mode === 'camera' || data.mode === 'monitor') {
+            state.mode = data.mode;
+          }
+        } catch (err) {
+          logEvent('Storage load skipped: ' + err.message, 'warn');
+        }
+      }
+
+      function saveState() {
+        try {
+          const payload = {
+            username: state.username,
+            password: state.password,
+            mode: state.mode,
+            powerSave: state.mode === 'camera' ? state.camPowerSave : state.monPowerSave,
+            autoMotionRec: state.mode === 'camera' ? state.camAutoMotionRec : state.monAutoMotionRec,
+            rotation: state.monRotation
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      /* ---------------- Deterministic Hashing (SHA-256 -> FNV-1a fallback) ---------------- */
+      function fnv1aHex(str) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x050c5d1f;
         for (let i = 0; i < str.length; i++) {
           const c = str.charCodeAt(i);
-          h1 ^= c; h1 = Math.imul(h1, 0x01000193);
-          h2 ^= c; h2 = Math.imul(h2, 0x85ebca6b);
+          h1 ^= c;
+          h1 = Math.imul(h1, 0x01000193) >>> 0;
+          h2 ^= (c + i) & 0xff;
+          h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
         }
         return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
       }
 
-      async function channelIdFromCreds(u, p) {
-        const input = 'CG-GAS-V1:' + u.trim().toLowerCase() + ':' + p;
+      async function hashString(input) {
         try {
-          if (window.crypto && window.crypto.subtle) {
-            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-            const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-            return 'cg-' + hex.slice(0, 24);
+          if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+            const bytes = new TextEncoder().encode(input);
+            const buf = await window.crypto.subtle.digest('SHA-256', bytes);
+            const arr = new Uint8Array(buf);
+            let hex = '';
+            for (let i = 0; i < arr.length; i++) {
+              hex += arr[i].toString(16).padStart(2, '0');
+            }
+            return { hex: hex, algo: 'SHA-256' };
           }
         } catch (_) {}
-        return 'cg-' + fnvHash(input) + fnvHash(input.split('').reverse().join(''));
+        return { hex: fnv1aHex(input), algo: 'FNV-1a' };
       }
 
-      async function enterFullscreenEl(el) {
-        if (!el || document.fullscreenElement) return;
-        const req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (!req) return;
-        try { await req.call(el); } catch (_) {}
-      }
+      async function updateDerivedCredentials() {
+        const u = (el.credUsername ? el.credUsername.value : state.username).trim();
+        const p = el.credPassword ? el.credPassword.value : state.password;
+        state.username = u;
+        state.password = p;
+        saveState();
 
-      async function exitFullscreenEl() {
-        if (!document.fullscreenElement) return;
-        try { await document.exitFullscreen(); } catch (_) {}
-      }
-
-      async function switchMode(mode) {
-        const isCam = mode === 'cam';
-        document.getElementById('tabCam').classList.toggle('active', isCam);
-        document.getElementById('tabMonitor').classList.toggle('active', !isCam);
-        document.getElementById('secCam').classList.toggle('active', isCam);
-        document.getElementById('secMonitor').classList.toggle('active', !isCam);
-        if (isCam) {
-          await enterFullscreenEl(document.documentElement);
-        } else {
-          await exitFullscreenEl();
-          setTimeout(layoutMonitor, 100);
-          const creds = getActiveCreds(false);
-          if (creds.u && creds.p) loadDriveClips(creds.u, creds.p);
+        if (!u || !p) {
+          state.channelId = '';
+          state.authToken = '';
+          state.hashAlgo = '—';
+          if (el.channelIdBadge) el.channelIdBadge.textContent = 'Enter credentials';
+          setBadge(el.hashAlgoBadge, 'Hash: —', '');
+          return false;
         }
+
+        const normalized = u.toLowerCase() + '::' + p;
+        const ch = await hashString('camguard-ch::' + normalized);
+        const tk = await hashString('camguard-auth::' + normalized);
+        const prefix = ch.algo === 'SHA-256' ? 'cg-' : 'cgf-';
+        state.channelId = prefix + ch.hex.slice(0, 20);
+        state.authToken = tk.hex.slice(0, 32);
+        state.hashAlgo = ch.algo;
+
+        if (el.channelIdBadge) el.channelIdBadge.textContent = state.channelId;
+        setBadge(el.hashAlgoBadge, 'Hash: ' + ch.algo, ch.algo === 'SHA-256' ? 'ok' : 'warn');
+        return true;
       }
 
-      let sirenCtx = null, sirenOsc = null, sirenTimer = null;
-      function toggleSiren() {
-        if (!sirenOsc) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return false;
-          sirenCtx = new AC();
-          sirenOsc = sirenCtx.createOscillator();
-          const gain = sirenCtx.createGain();
-          sirenOsc.type = 'sawtooth';
-          sirenOsc.frequency.value = 600;
-          gain.gain.value = 0.45;
-          sirenOsc.connect(gain).connect(sirenCtx.destination);
-          sirenOsc.start();
-          let hi = false;
-          sirenTimer = setInterval(() => {
-            hi = !hi;
-            if (sirenOsc && sirenCtx) sirenOsc.frequency.setValueAtTime(hi ? 1100 : 550, sirenCtx.currentTime);
-          }, 400);
-          return true;
+      function getCameraPeerId() {
+        return state.channelId ? state.channelId + '-cam' : '';
+      }
+
+      /* ---------------- PeerJS Resilient Loader ---------------- */
+      function loadPeerJsScript() {
+        return new Promise(function (resolve) {
+          if (typeof window.Peer === 'function') {
+            state.peerReady = true;
+            setBadge(el.peerLibBadge, 'PeerJS: Ready', 'ok');
+            resolve(true);
+            return;
+          }
+          if (state.peerLoading) {
+            setTimeout(function () { resolve(typeof window.Peer === 'function'); }, 600);
+            return;
+          }
+          state.peerLoading = true;
+          setBadge(el.peerLibBadge, 'PeerJS: Loading…', 'warn');
+
+          try {
+            const script = document.createElement('script');
+            script.src = PEERJS_CDN_URL;
+            script.async = true;
+            let done = false;
+            const finish = function (ok) {
+              if (done) return;
+              done = true;
+              state.peerLoading = false;
+              state.peerReady = ok;
+              if (ok) {
+                setBadge(el.peerLibBadge, 'PeerJS: Ready', 'ok');
+                logEvent('PeerJS library loaded', 'ok');
+              } else {
+                setBadge(el.peerLibBadge, 'PeerJS: Offline', 'err');
+                logEvent('PeerJS CDN unavailable — UI remains active without live P2P', 'warn');
+              }
+              resolve(ok);
+            };
+            const timer = setTimeout(function () { finish(typeof window.Peer === 'function'); }, 9000);
+            script.addEventListener('load', function () {
+              clearTimeout(timer);
+              finish(typeof window.Peer === 'function');
+            });
+            script.addEventListener('error', function () {
+              clearTimeout(timer);
+              finish(false);
+            });
+            document.head.appendChild(script);
+          } catch (err) {
+            state.peerLoading = false;
+            setBadge(el.peerLibBadge, 'PeerJS: Error', 'err');
+            logEvent('PeerJS load error: ' + err.message, 'err');
+            resolve(false);
+          }
+        });
+      }
+
+      function destroyPeer() {
+        if (state.monReconnectTimer) {
+          clearTimeout(state.monReconnectTimer);
+          state.monReconnectTimer = null;
         }
-        clearInterval(sirenTimer);
-        try { sirenOsc.stop(); sirenCtx.close(); } catch (_) {}
-        sirenOsc = null; sirenCtx = null; sirenTimer = null;
-        return false;
+        try {
+          state.camDataConns.forEach(function (c) { try { c.close(); } catch (_) {} });
+          state.camMediaCalls.forEach(function (c) { try { c.close(); } catch (_) {} });
+        } catch (_) {}
+        state.camDataConns.clear();
+        state.camMediaCalls.clear();
+        state.camAuthedPeers.clear();
+        if (state.camTalkCall) {
+          try { state.camTalkCall.close(); } catch (_) {}
+          state.camTalkCall = null;
+        }
+        if (state.monDataConn) {
+          try { state.monDataConn.close(); } catch (_) {}
+          state.monDataConn = null;
+        }
+        if (state.monMediaCall) {
+          try { state.monMediaCall.close(); } catch (_) {}
+          state.monMediaCall = null;
+        }
+        if (state.peer) {
+          try { state.peer.destroy(); } catch (_) {}
+          state.peer = null;
+        }
+        updateViewerCount();
       }
 
-      function createRecorder(stream, preferLow) {
+      /* ---------------- MediaRecorder MIME Fallback Chain ---------------- */
+      function pickSupportedMime() {
+        if (typeof window.MediaRecorder === 'undefined') return '';
         const candidates = [
           'video/webm;codecs=vp8,opus',
           'video/webm;codecs=vp8',
           'video/webm',
           'video/mp4'
         ];
-        for (const mime of candidates) {
-          if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
-            try {
-              return new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: preferLow ? 450000 : 900000 });
-            } catch (_) {}
-          }
+        for (let i = 0; i < candidates.length; i++) {
+          const mime = candidates[i];
+          try {
+            if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
+              return mime;
+            }
+          } catch (_) {}
         }
-        return new MediaRecorder(stream);
+        return '';
       }
 
-      function uploadClipToDrive(blob, label) {
-        const { u, p } = getActiveCreds(true);
-        if (!u || !p || !blob) return;
-        setStatus('camDot', 'camMsg', 'live', 'Uploading motion clip to Drive...');
-        const reader = new FileReader();
-        reader.onloadend = async function () {
-          const raw = String(reader.result || '');
-          const base64 = raw.includes(',') ? raw.split(',')[1] : '';
-          if (!base64) {
-            setStatus('camDot', 'camMsg', 'err', 'Clip encode failed.');
+      function createRecorderSafe(stream) {
+        if (typeof window.MediaRecorder === 'undefined') {
+          throw new Error('MediaRecorder not supported in this browser');
+        }
+        const preferred = pickSupportedMime();
+        if (preferred) {
+          try {
+            return { recorder: new MediaRecorder(stream, { mimeType: preferred }), mime: preferred };
+          } catch (_) {}
+        }
+        const fallbackRec = new MediaRecorder(stream);
+        return { recorder: fallbackRec, mime: fallbackRec.mimeType || 'default' };
+      }
+
+      function mimeToExt(mime) {
+        const m = String(mime || '').toLowerCase();
+        if (m.indexOf('mp4') !== -1) return 'mp4';
+        if (m.indexOf('webm') !== -1) return 'webm';
+        return 'webm';
+      }
+
+      /* ---------------- Fullscreen Helpers ---------------- */
+      function requestFullscreenSafe(target) {
+        const node = target || document.documentElement;
+        try {
+          const fn = node.requestFullscreen || node.webkitRequestFullscreen || node.msRequestFullscreen;
+          if (typeof fn === 'function') {
+            const res = fn.call(node);
+            if (res && typeof res.catch === 'function') res.catch(function () {});
+          }
+        } catch (_) {}
+      }
+
+      function exitFullscreenSafe() {
+        try {
+          const fn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+          if (typeof fn === 'function' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+            const res = fn.call(document);
+            if (res && typeof res.catch === 'function') res.catch(function () {});
+          }
+        } catch (_) {}
+      }
+
+      function isFullscreenActive() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+      }
+
+      /* ---------------- Wake Lock & Battery ---------------- */
+      async function acquireWakeLock() {
+        try {
+          if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+            if (el.camWakeText) el.camWakeText.textContent = 'Unsupported';
             return;
           }
-          try {
-            const res = await fetch(GAS_URL, {
-              method: 'POST',
-              body: JSON.stringify({
-                user: u,
-                pass: p,
-                type: label || 'Motion',
-                mimeType: blob.type || 'video/webm',
-                videoBase64: base64
-              })
-            });
-            const text = await res.text();
-            let json = {};
-            try { json = JSON.parse(text); } catch (_) { json = { ok: false, error: 'Invalid GAS response' }; }
-            if (json && json.ok) {
-              setStatus('camDot', 'camMsg', 'live', 'Uploaded to Drive: ' + (json.name || label));
-              if (camConn && camConn.open) {
-                camConn.send({ type: 'clip_uploaded', name: json.name || label, time: new Date().toLocaleTimeString() });
-              }
-            } else {
-              setStatus('camDot', 'camMsg', 'err', 'Drive upload failed: ' + (json.error || 'Auth/Script error'));
-            }
-          } catch (_) {
-            setStatus('camDot', 'camMsg', 'err', 'Drive upload network error.');
-          }
-        };
-        reader.readAsDataURL(blob);
+          if (state.camWakeLock) return;
+          state.camWakeLock = await navigator.wakeLock.request('screen');
+          if (el.camWakeText) el.camWakeText.textContent = 'Active';
+          state.camWakeLock.addEventListener('release', function () {
+            state.camWakeLock = null;
+            if (el.camWakeText) el.camWakeText.textContent = state.camActive ? 'Released' : 'Off';
+          });
+        } catch (_) {
+          if (el.camWakeText) el.camWakeText.textContent = 'Unavailable';
+        }
       }
 
-      function renderDriveClips(clips) {
-        const list = document.getElementById('driveClipList');
-        if (!list) return;
-        if (!Array.isArray(clips) || clips.length === 0) {
-          list.innerHTML = '<span style="font-size:0.8rem;color:var(--muted);">Auth failed or no clips in last 36h.</span>';
-          return;
+      function releaseWakeLock() {
+        try {
+          if (state.camWakeLock) {
+            state.camWakeLock.release().catch(function () {});
+            state.camWakeLock = null;
+          }
+        } catch (_) {}
+        if (el.camWakeText) el.camWakeText.textContent = 'Off';
+      }
+
+      function initBatteryMonitor() {
+        try {
+          if (typeof navigator.getBattery !== 'function') return;
+          navigator.getBattery().then(function (bat) {
+            const sync = function () {
+              const pct = Math.round((bat.level || 0) * 100);
+              state.camBattery = pct;
+              if (el.camBatBadge) {
+                el.camBatBadge.textContent = (bat.charging ? '⚡ ' : '🔋 ') + pct + '%';
+                el.camBatBadge.classList.remove('hidden');
+              }
+              if (state.mode === 'camera') broadcastCameraState();
+            };
+            sync();
+            bat.addEventListener('levelchange', sync);
+            bat.addEventListener('chargingchange', sync);
+          }).catch(function () {});
+        } catch (_) {}
+      }
+
+      /* ---------------- Web Audio Siren (Camera Mode) ---------------- */
+      function startSiren() {
+        if (state.camSiren) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) {
+            logEvent('AudioContext unsupported for siren', 'warn');
+            return;
+          }
+          if (!state.sirenCtx) state.sirenCtx = new AudioCtx();
+          if (state.sirenCtx.state === 'suspended') state.sirenCtx.resume().catch(function () {});
+
+          const osc = state.sirenCtx.createOscillator();
+          const gain = state.sirenCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.value = 720;
+          gain.gain.value = 0.001;
+          osc.connect(gain);
+          gain.connect(state.sirenCtx.destination);
+          osc.start();
+          gain.gain.linearRampToValueAtTime(0.45, state.sirenCtx.currentTime + 0.12);
+
+          let high = false;
+          state.sirenInterval = setInterval(function () {
+            try {
+              high = !high;
+              osc.frequency.setTargetAtTime(high ? 1320 : 660, state.sirenCtx.currentTime, 0.06);
+            } catch (_) {}
+          }, 340);
+
+          state.sirenOsc = osc;
+          state.sirenGain = gain;
+          state.camSiren = true;
+          logEvent('Siren activated', 'warn');
+        } catch (err) {
+          logEvent('Siren error: ' + err.message, 'err');
         }
-        list.innerHTML = '';
-        clips.forEach(c => {
-          const row = document.createElement('div');
-          row.className = 'clip';
-          const dt = c.time ? new Date(c.time).toLocaleString() : '';
-          const meta = document.createElement('div');
-          meta.className = 'clip-meta';
-          meta.innerHTML = '<div class="clip-name">' + (c.name || 'Motion Clip') + '</div><div class="clip-time">' + dt + '</div>';
+        broadcastCameraState();
+      }
 
-          const actions = document.createElement('div');
-          actions.className = 'clip-actions';
+      function stopSiren() {
+        if (state.sirenInterval) {
+          clearInterval(state.sirenInterval);
+          state.sirenInterval = null;
+        }
+        try {
+          if (state.sirenGain && state.sirenCtx) {
+            state.sirenGain.gain.linearRampToValueAtTime(0.0001, state.sirenCtx.currentTime + 0.06);
+          }
+          if (state.sirenOsc) {
+            setTimeout(function () {
+              try { if (state.sirenOsc) state.sirenOsc.stop(); } catch (_) {}
+              state.sirenOsc = null;
+            }, 80);
+          }
+        } catch (_) {
+          state.sirenOsc = null;
+        }
+        if (state.camSiren) {
+          state.camSiren = false;
+          logEvent('Siren stopped', 'ok');
+          broadcastCameraState();
+        }
+      }
 
-          const watchBtn = document.createElement('button');
-          watchBtn.type = 'button';
-          watchBtn.className = 'btn';
-          watchBtn.style.padding = '6px 10px';
-          watchBtn.style.fontSize = '0.76rem';
-          watchBtn.textContent = '▶ Play';
-          watchBtn.addEventListener('click', () => openPlayer(c.previewUrl, c.name || 'Motion Clip'));
+      function unlockAudioPlayback() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx && !state.sirenCtx) state.sirenCtx = new AudioCtx();
+          if (state.sirenCtx && state.sirenCtx.state === 'suspended') {
+            state.sirenCtx.resume().catch(function () {});
+          }
+        } catch (_) {}
+      }
 
-          const dl = document.createElement('a');
-          dl.href = c.downloadUrl || '#';
-          dl.target = '_blank';
-          dl.rel = 'noopener';
-          dl.textContent = 'Save';
+      /* ---------------- Mode Switching ---------------- */
+      async function setMode(nextMode, opts) {
+        opts = opts || {};
+        if (nextMode !== 'camera' && nextMode !== 'monitor') return;
 
-          actions.appendChild(watchBtn);
-          actions.appendChild(dl);
-          row.appendChild(meta);
-          row.appendChild(actions);
-          list.appendChild(row);
+        // Clean up previous mode resources when switching
+        if (state.mode === 'camera' && nextMode !== 'camera') {
+          stopCamera(true);
+        }
+        if (state.mode === 'monitor' && nextMode !== 'monitor') {
+          stopMonitorSession();
+        }
+
+        state.mode = nextMode;
+        saveState();
+
+        el.modeCameraBtn.classList.toggle('active', nextMode === 'camera');
+        el.modeMonitorBtn.classList.toggle('active', nextMode === 'monitor');
+        el.cameraView.classList.toggle('hidden', nextMode !== 'camera');
+        el.monitorView.classList.toggle('hidden', nextMode !== 'monitor');
+
+        await updateDerivedCredentials();
+
+        if (nextMode === 'camera') {
+          updateCameraUI();
+          setGlobalStatus('Camera Ready', '');
+          if (!opts.skipFullscreen) requestFullscreenSafe(document.documentElement);
+          loadPeerJsScript();
+        } else {
+          updateMonitorUI();
+          layoutMonitor();
+          setGlobalStatus('Monitor Ready', '');
+          await loadPeerJsScript();
+          if (state.channelId && !opts.skipConnect) {
+            startMonitorPeer();
+          }
+        }
+      }
+
+      /* ---------------- CAMERA MODE ---------------- */
+      function updateCameraUI() {
+        el.camStartBtn.disabled = state.camActive;
+        el.camStopBtn.disabled = !state.camActive;
+        el.camPowerSaveBtn.classList.toggle('active-warn', state.camPowerSave);
+        el.camBlackBtn.classList.toggle('active', state.camBlack);
+        el.camVideo.classList.toggle('powersave-hidden', state.camPowerSave && state.camActive);
+        el.camEmpty.classList.toggle('hidden', state.camActive && !state.camPowerSave);
+
+        if (state.camActive && state.camPowerSave) {
+          el.camEmptyText.textContent = 'Power Save Active — preview paused, camera & motion active.';
+        } else if (!state.camActive) {
+          el.camEmptyText.textContent = state.channelId
+            ? 'Ready. Tap Start to begin streaming.'
+            : 'Enter Username & Password, then tap Start.';
+        }
+
+        el.camStateBadge.textContent = state.camActive
+          ? (state.camPowerSave ? 'Power Save' : 'Live')
+          : 'Idle';
+        el.camDot.className = 'dot' + (state.camActive ? (state.camPowerSave ? ' warn' : ' ok') : '');
+        el.camMotionSettingText.textContent = state.camAutoMotionRec ? 'ON (15s max)' : 'OFF';
+        el.camMimeText.textContent = state.camRecMime || pickSupportedMime() || 'default';
+        setBadge(el.camUploadBadge, 'Drive: ' + state.camUploadStatus, state.camUploadTone);
+        el.camUploadDetail.textContent = state.camUploadDetail;
+        updateViewerCount();
+      }
+
+      function updateViewerCount() {
+        if (el.camViewerBadge) {
+          el.camViewerBadge.textContent = 'Viewers: ' + state.camAuthedPeers.size;
+        }
+      }
+
+      function buildCameraStatePacket() {
+        return {
+          type: 'state',
+          camActive: state.camActive,
+          powerSave: state.camPowerSave,
+          autoMotionRec: state.camAutoMotionRec,
+          flash: state.camFlash,
+          flashSupported: state.camFlashSupported,
+          siren: state.camSiren,
+          facingMode: state.camFacing,
+          recording: Boolean(state.camRecorder && state.camRecorder.state === 'recording'),
+          motionActive: state.camMotionActive,
+          battery: state.camBattery,
+          uploadStatus: state.camUploadStatus,
+          uploadDetail: state.camUploadDetail
+        };
+      }
+
+      function broadcastCameraState() {
+        if (state.mode !== 'camera') return;
+        const packet = buildCameraStatePacket();
+        state.camDataConns.forEach(function (conn, peerId) {
+          if (state.camAuthedPeers.has(peerId) && conn.open) {
+            try { conn.send(packet); } catch (_) {}
+          }
         });
       }
 
-      async function loadDriveClips(u, p) {
-        if (!u || !p) {
-          setStatus('monDot', 'monMsg', 'err', 'Enter Username & Password.');
+      function buildVideoConstraints() {
+        if (state.camPowerSave) {
+          return {
+            facingMode: { ideal: state.camFacing },
+            width: { ideal: 640 },
+            height: { ideal: 360 },
+            frameRate: { ideal: 10, max: 15 }
+          };
+        }
+        return {
+          facingMode: { ideal: state.camFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 }
+        };
+      }
+
+      async function getCameraMedia() {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          throw new Error('Camera API unavailable (use HTTPS or localhost)');
+        }
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: buildVideoConstraints(),
+            audio: { echoCancellation: true, noiseSuppression: true }
+          });
+        } catch (err) {
+          // Retry video-only if microphone unavailable or denied
+          logEvent('Audio+Video failed, trying video-only: ' + err.message, 'warn');
+          return await navigator.mediaDevices.getUserMedia({
+            video: buildVideoConstraints(),
+            audio: false
+          });
+        }
+      }
+
+      function checkTorchSupport(stream) {
+        try {
+          const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+          if (!track || typeof track.getCapabilities !== 'function') return false;
+          const caps = track.getCapabilities();
+          return Boolean(caps && caps.torch);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function applyCameraPowerSave(enabled, fromRemote) {
+        state.camPowerSave = Boolean(enabled);
+        state.monPowerSave = state.camPowerSave;
+        saveState();
+
+        if (state.camStream) {
+          const vTrack = state.camStream.getVideoTracks()[0];
+          if (vTrack && typeof vTrack.applyConstraints === 'function') {
+            try {
+              await vTrack.applyConstraints(
+                state.camPowerSave
+                  ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 10, max: 15 } }
+                  : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }
+              );
+            } catch (_) {}
+          }
+        }
+
+        if (state.camActive) {
+          restartMotionLoop();
+        }
+        updateCameraUI();
+        broadcastCameraState();
+        logEvent('Power Save ' + (state.camPowerSave ? 'ON' : 'OFF') + (fromRemote ? ' (from Monitor)' : ''), 'ok');
+      }
+
+      async function toggleCameraFlash(targetState) {
+        const next = typeof targetState === 'boolean' ? targetState : !state.camFlash;
+        if (!state.camStream) {
+          state.camFlash = false;
+          broadcastCameraState();
           return;
         }
-        const list = document.getElementById('driveClipList');
-        list.innerHTML = '<span style="font-size:0.8rem;color:var(--muted);">Loading...</span>';
+        const vTrack = state.camStream.getVideoTracks()[0];
+        if (!vTrack || typeof vTrack.applyConstraints !== 'function') {
+          state.camFlashSupported = false;
+          state.camFlash = false;
+          logEvent('Flash unsupported on this device', 'warn');
+          broadcastCameraState();
+          return;
+        }
         try {
-          const url = GAS_URL + '?user=' + encodeURIComponent(u) + '&pass=' + encodeURIComponent(p);
-          const res = await fetch(url);
-          const text = await res.text();
-          let data = {};
-          try { data = JSON.parse(text); } catch (_) { data = { ok: false, error: 'Invalid response' }; }
-          if (!data || !data.ok) {
-            list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Auth failed or no clips (' + (data.error || 'check credentials/deploy') + ').</span>';
+          await vTrack.applyConstraints({ advanced: [{ torch: next }] });
+          state.camFlashSupported = true;
+          state.camFlash = next;
+          logEvent('Flash ' + (next ? 'ON' : 'OFF'), 'ok');
+        } catch (err) {
+          state.camFlashSupported = false;
+          state.camFlash = false;
+          logEvent('Flash unavailable: ' + err.message, 'warn');
+        }
+        broadcastCameraState();
+      }
+
+      async function flipCamera() {
+        if (!state.camActive) return;
+        const nextFacing = state.camFacing === 'environment' ? 'user' : 'environment';
+        const oldStream = state.camStream;
+        state.camFacing = nextFacing;
+        state.camFlash = false;
+
+        try {
+          const newStream = await getCameraMedia();
+          const newVideoTrack = newStream.getVideoTracks()[0];
+          const newAudioTrack = newStream.getAudioTracks()[0] || null;
+
+          // Replace tracks on all live peer calls smoothly
+          state.camMediaCalls.forEach(function (call) {
+            try {
+              const pc = call.peerConnection;
+              if (!pc || typeof pc.getSenders !== 'function') return;
+              pc.getSenders().forEach(function (sender) {
+                if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
+                  sender.replaceTrack(newVideoTrack).catch(function () {});
+                } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
+                  sender.replaceTrack(newAudioTrack).catch(function () {});
+                }
+              });
+            } catch (_) {}
+          });
+
+          state.camStream = newStream;
+          state.camFlashSupported = checkTorchSupport(newStream);
+          el.camVideo.srcObject = newStream;
+          el.camVideo.play().catch(function () {});
+
+          if (oldStream) {
+            oldStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+          }
+
+          state.camPrevFrame = null;
+          state.camWarmupUntil = Date.now() + MOTION_WARMUP_MS;
+          logEvent('Camera flipped to ' + nextFacing, 'ok');
+          broadcastCameraState();
+        } catch (err) {
+          state.camFacing = nextFacing === 'environment' ? 'user' : 'environment';
+          logEvent('Flip failed: ' + err.message, 'err');
+          broadcastCameraState();
+        }
+      }
+
+      async function startCamera() {
+        const hasCreds = await updateDerivedCredentials();
+        if (!hasCreds) {
+          toast('Enter Username & Password first', 'warn');
+          el.credUsername.focus();
+          return;
+        }
+
+        unlockAudioPlayback();
+        requestFullscreenSafe(document.documentElement);
+        setGlobalStatus('Starting camera…', 'warn');
+
+        try {
+          const stream = await getCameraMedia();
+          state.camStream = stream;
+          state.camActive = true;
+          state.camFlash = false;
+          state.camFlashSupported = checkTorchSupport(stream);
+          el.camVideo.srcObject = stream;
+          el.camVideo.play().catch(function () {});
+          state.camWarmupUntil = Date.now() + MOTION_WARMUP_MS;
+          state.camPrevFrame = null;
+          state.camRecMime = pickSupportedMime() || 'default';
+
+          updateCameraUI();
+          await acquireWakeLock();
+          startMotionLoop();
+          setGlobalStatus('Camera Live', 'ok');
+          logEvent('Camera started (' + state.camFacing + ', recorder: ' + state.camRecMime + ')', 'ok');
+
+          const peerOk = await loadPeerJsScript();
+          if (peerOk) {
+            startCameraPeer();
+          } else {
+            toast('Camera active locally (PeerJS offline)', 'warn');
+          }
+        } catch (err) {
+          state.camActive = false;
+          updateCameraUI();
+          setGlobalStatus('Camera Error', 'err');
+          logEvent('Camera start failed: ' + err.message, 'err');
+          toast('Camera error: ' + err.message, 'err');
+        }
+      }
+
+      function stopCamera(silent) {
+        stopCameraRecording(true);
+        stopMotionLoop();
+        stopSiren();
+        releaseWakeLock();
+        destroyPeer();
+
+        if (state.camStream) {
+          state.camStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+          state.camStream = null;
+        }
+        el.camVideo.srcObject = null;
+        if (el.camTalkAudio) el.camTalkAudio.srcObject = null;
+
+        state.camActive = false;
+        state.camFlash = false;
+        state.camMotionActive = false;
+        state.camPrevFrame = null;
+        el.camMotionBadge.classList.add('hidden');
+        el.camMotionMeter.style.width = '0%';
+        el.camMotionPct.textContent = '0%';
+
+        if (state.camBlack) setBlackScreen(false);
+        updateCameraUI();
+        if (!silent) {
+          setGlobalStatus('Camera Stopped', '');
+          logEvent('Camera stopped');
+        }
+      }
+
+      function startCameraPeer() {
+        destroyPeer();
+        const camId = getCameraPeerId();
+        if (!camId || typeof window.Peer !== 'function') return;
+
+        try {
+          const peer = new window.Peer(camId, { config: PEER_ICE_CONFIG, debug: 0 });
+          state.peer = peer;
+
+          peer.on('open', function (id) {
+            logEvent('Camera channel open: ' + id, 'ok');
+            setGlobalStatus('Camera Live', 'ok');
+          });
+
+          peer.on('connection', function (conn) {
+            handleCameraDataConn(conn);
+          });
+
+          peer.on('call', function (call) {
+            const meta = call.metadata || {};
+            if (meta.kind === 'talk') {
+              if (meta.authToken !== state.authToken) {
+                logEvent('Blocked unauthorized talk call', 'warn');
+                try { call.close(); } catch (_) {}
+                return;
+              }
+              state.camTalkCall = call;
+              call.answer(); // receive-only audio
+              call.on('stream', function (remoteAudio) {
+                try {
+                  el.camTalkAudio.srcObject = remoteAudio;
+                  el.camTalkAudio.muted = false;
+                  el.camTalkAudio.play().catch(function () {});
+                  logEvent('Two-way audio active (Monitor speaking)', 'ok');
+                } catch (_) {}
+              });
+              call.on('close', function () {
+                if (state.camTalkCall === call) {
+                  state.camTalkCall = null;
+                  el.camTalkAudio.srcObject = null;
+                }
+              });
+            }
+          });
+
+          peer.on('error', function (err) {
+            const kind = err && err.type ? err.type : 'error';
+            logEvent('Camera PeerJS [' + kind + ']: ' + (err.message || kind), 'warn');
+            if (kind === 'unavailable-id') {
+              setGlobalStatus('Channel busy', 'err');
+              toast('Channel ID already active in another window', 'err');
+            }
+          });
+
+          peer.on('disconnected', function () {
+            if (state.camActive && peer && !peer.destroyed) {
+              try { peer.reconnect(); } catch (_) {}
+            }
+          });
+        } catch (err) {
+          logEvent('Peer init failed: ' + err.message, 'err');
+        }
+      }
+
+      function handleCameraDataConn(conn) {
+        const peerId = conn.peer;
+        let authTimer = setTimeout(function () {
+          if (!state.camAuthedPeers.has(peerId)) {
+            try { conn.send({ type: 'authFail', reason: 'Auth timeout' }); } catch (_) {}
+            try { conn.close(); } catch (_) {}
+          }
+        }, 5000);
+
+        state.camDataConns.set(peerId, conn);
+
+        conn.on('data', function (data) {
+          if (!data || typeof data !== 'object') return;
+          if (data.type === 'auth') {
+            if (data.token === state.authToken) {
+              clearTimeout(authTimer);
+              state.camAuthedPeers.add(peerId);
+              updateViewerCount();
+              logEvent('Monitor connected & verified', 'ok');
+              try { conn.send({ type: 'authOk' }); } catch (_) {}
+              try { conn.send(buildCameraStatePacket()); } catch (_) {}
+
+              // Dial back with live camera stream
+              if (state.camStream && state.peer && !state.peer.destroyed) {
+                try {
+                  const call = state.peer.call(peerId, state.camStream, {
+                    metadata: { kind: 'video' }
+                  });
+                  if (call) {
+                    state.camMediaCalls.set(peerId, call);
+                    call.on('close', function () {
+                      state.camMediaCalls.delete(peerId);
+                    });
+                    call.on('error', function () {
+                      state.camMediaCalls.delete(peerId);
+                    });
+                  }
+                } catch (err) {
+                  logEvent('Media call error: ' + err.message, 'err');
+                }
+              }
+            } else {
+              clearTimeout(authTimer);
+              logEvent('Rejected Monitor: invalid credentials', 'warn');
+              try { conn.send({ type: 'authFail', reason: 'Invalid credentials' }); } catch (_) {}
+              setTimeout(function () { try { conn.close(); } catch (_) {} }, 150);
+            }
             return;
           }
-          renderDriveClips(data.clips || []);
-        } catch (_) {
-          list.innerHTML = '<span style="font-size:0.8rem;color:var(--bad);">Auth failed or no clips (network/CORS).</span>';
+
+          if (!state.camAuthedPeers.has(peerId)) return;
+
+          if (data.type === 'cmd') {
+            handleCameraCommand(data);
+          }
+        });
+
+        const cleanup = function () {
+          clearTimeout(authTimer);
+          state.camDataConns.delete(peerId);
+          state.camAuthedPeers.delete(peerId);
+          const oldCall = state.camMediaCalls.get(peerId);
+          if (oldCall) {
+            try { oldCall.close(); } catch (_) {}
+            state.camMediaCalls.delete(peerId);
+          }
+          updateViewerCount();
+        };
+        conn.on('close', cleanup);
+        conn.on('error', cleanup);
+      }
+
+      function handleCameraCommand(msg) {
+        switch (msg.action) {
+          case 'flip':
+            flipCamera();
+            break;
+          case 'flash':
+            toggleCameraFlash(typeof msg.value === 'boolean' ? msg.value : undefined);
+            break;
+          case 'siren':
+            if (msg.value) startSiren();
+            else stopSiren();
+            break;
+          case 'powerSave':
+            applyCameraPowerSave(Boolean(msg.value), true);
+            break;
+          case 'autoMotionRec':
+            state.camAutoMotionRec = Boolean(msg.value);
+            state.monAutoMotionRec = state.camAutoMotionRec;
+            saveState();
+            updateCameraUI();
+            broadcastCameraState();
+            logEvent('Auto Motion Rec ' + (state.camAutoMotionRec ? 'ON' : 'OFF') + ' (from Monitor)', 'ok');
+            break;
+          case 'requestState':
+            broadcastCameraState();
+            break;
+          default:
+            break;
         }
       }
 
-      function openPlayer(url, title) {
-        const modal = document.getElementById('playerModal');
-        const frame = document.getElementById('playerFrame');
-        document.getElementById('playerTitle').textContent = title;
-        frame.src = url;
-        modal.classList.add('show');
+      /* ---------------- Black Screen (Double-Tap to Restore) ---------------- */
+      function setBlackScreen(enabled) {
+        state.camBlack = Boolean(enabled);
+        if (state.camBlack) {
+          el.blackOverlay.classList.remove('hidden');
+          el.blackHint.classList.remove('faded');
+          if (state.blackHintTimer) clearTimeout(state.blackHintTimer);
+          state.blackHintTimer = setTimeout(function () {
+            el.blackHint.classList.add('faded');
+          }, 2600);
+          requestFullscreenSafe(document.documentElement);
+        } else {
+          el.blackOverlay.classList.add('hidden');
+          if (state.blackHintTimer) clearTimeout(state.blackHintTimer);
+        }
+        if (el.camBlackBtn) el.camBlackBtn.classList.toggle('active', state.camBlack);
       }
 
-      function closePlayer() {
-        const modal = document.getElementById('playerModal');
-        const frame = document.getElementById('playerFrame');
-        frame.src = '';
-        modal.classList.remove('show');
-      }
-
-      let camPeer = null, camStream = null, camConn = null;
-      let facing = 'environment', torchOn = false, lowPower = false;
-      let motionAutoEnabled = false, motionTimer = null, motionStopTimeout = null, motionCapTimeout = null, prevFrame = null;
-      let camAutoRec = null, camAutoChunks = [], lastAlertAt = 0;
-
-      function updateCamPowerUI() {
-        const btn = document.getElementById('btnCamPower');
-        if (btn) btn.classList.toggle('on', lowPower);
-      }
-
-      function saveClipToList(blob, label) {
-        const url = URL.createObjectURL(blob);
-        const list = document.getElementById('clipList');
-        if (!list) return;
-        if (list.querySelector('span')) list.innerHTML = '';
-        const div = document.createElement('div');
-        div.className = 'clip';
-        div.innerHTML = '<div class="clip-meta"><div class="clip-name">' + label + '</div><div class="clip-time">' + new Date().toLocaleTimeString() + '</div></div><div class="clip-actions"><a href="' + url + '" download="camguard-' + Date.now() + '.webm">Download</a></div>';
-        list.prepend(div);
-      }
-
-      function startAutoMotionRec() {
-        if (!camStream || (camAutoRec && camAutoRec.state === 'recording')) return;
-        camAutoChunks = [];
-        try {
-          camAutoRec = createRecorder(camStream, lowPower);
-          camAutoRec.ondataavailable = e => { if (e.data && e.data.size) camAutoChunks.push(e.data); };
-          camAutoRec.onstop = () => {
-            const blob = new Blob(camAutoChunks, { type: camAutoRec.mimeType || 'video/webm' });
-            camAutoRec = null;
-            if (blob.size > 0) uploadClipToDrive(blob, 'Motion');
-          };
-          camAutoRec.start();
-          setStatus('camDot', 'camMsg', 'live', 'Motion recording started...');
-          clearTimeout(motionCapTimeout);
-          motionCapTimeout = setTimeout(() => stopAutoMotionRec(), MAX_CLIP_MS);
-        } catch (e) {
-          setStatus('camDot', 'camMsg', 'err', 'Recorder error: ' + e.message);
+      function handleBlackOverlayTap() {
+        const now = Date.now();
+        if (now - state.blackLastTap < 380) {
+          state.blackLastTap = 0;
+          setBlackScreen(false);
+          toast('Screen restored', 'ok');
+        } else {
+          state.blackLastTap = now;
         }
       }
 
-      function stopAutoMotionRec() {
-        clearTimeout(motionCapTimeout);
-        if (camAutoRec && camAutoRec.state === 'recording') {
-          try { camAutoRec.stop(); } catch (_) {}
+      /* ---------------- Motion Detection (64x36 Offscreen Canvas) ---------------- */
+      function stopMotionLoop() {
+        if (state.camMotionInterval) {
+          clearInterval(state.camMotionInterval);
+          state.camMotionInterval = null;
         }
+      }
+
+      function restartMotionLoop() {
+        stopMotionLoop();
+        if (state.camActive) startMotionLoop();
       }
 
       function startMotionLoop() {
         stopMotionLoop();
-        if (!motionAutoEnabled || !camStream) return;
-        const canvas = document.createElement('canvas');
-        canvas.width = 64; canvas.height = 36;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        const vid = document.getElementById('camVideo');
+        const canvas = el.motionCanvas;
+        const ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
+        if (!ctx) return;
 
-        motionTimer = setInterval(() => {
-          if (!vid || vid.readyState < 2) return;
-          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-          if (prevFrame) {
-            let diff = 0;
-            for (let i = 0; i < data.length; i += 16) diff += Math.abs(data[i] - prevFrame[i]);
-            const score = diff / (data.length / 16);
-            if (score > 14) {
-              const now = Date.now();
-              if (now - lastAlertAt > 8000) {
-                lastAlertAt = now;
-                if (camConn && camConn.open) camConn.send({ type: 'motion_alert', time: new Date().toLocaleTimeString() });
+        const intervalMs = state.camPowerSave ? 750 : 250;
+        state.camMotionInterval = setInterval(function () {
+          if (!state.camActive || !el.camVideo || el.camVideo.readyState < 2) return;
+          try {
+            ctx.drawImage(el.camVideo, 0, 0, MOTION_W, MOTION_H);
+            const img = ctx.getImageData(0, 0, MOTION_W, MOTION_H).data;
+            const total = MOTION_W * MOTION_H;
+            const curr = new Uint8Array(total);
+            let changed = 0;
+
+            for (let i = 0, p = 0; i < total; i++, p += 4) {
+              const luma = (img[p] * 0.299 + img[p + 1] * 0.587 + img[p + 2] * 0.114) | 0;
+              curr[i] = luma;
+              if (state.camPrevFrame && Math.abs(luma - state.camPrevFrame[i]) > MOTION_PIXEL_THRESHOLD) {
+                changed++;
               }
-              startAutoMotionRec();
-              clearTimeout(motionStopTimeout);
-              motionStopTimeout = setTimeout(() => stopAutoMotionRec(), 5000);
             }
+            state.camPrevFrame = curr;
+
+            const ratio = changed / total;
+            const pct = Math.min(100, Math.round(ratio * 100 * 3)); // visual sensitivity bar
+            if (el.camMotionMeter) el.camMotionMeter.style.width = pct + '%';
+            if (el.camMotionPct) el.camMotionPct.textContent = Math.round(ratio * 100) + '%';
+
+            if (Date.now() < state.camWarmupUntil) return;
+
+            if (ratio >= MOTION_RATIO_THRESHOLD) {
+              onMotionDetected(ratio);
+            }
+          } catch (_) {}
+        }, intervalMs);
+      }
+
+      function onMotionDetected(ratio) {
+        const pctScore = Math.round(ratio * 100);
+        state.camLastMotionScore = pctScore;
+        state.camMotionActive = true;
+        el.camMotionBadge.classList.remove('hidden');
+
+        if (state.camMotionTimer) clearTimeout(state.camMotionTimer);
+        state.camMotionTimer = setTimeout(function () {
+          state.camMotionActive = false;
+          el.camMotionBadge.classList.add('hidden');
+        }, 2500);
+
+        // Notify Monitor
+        state.camDataConns.forEach(function (conn, peerId) {
+          if (state.camAuthedPeers.has(peerId) && conn.open) {
+            try {
+              conn.send({
+                type: 'motion',
+                score: pctScore,
+                timestamp: new Date().toISOString()
+              });
+            } catch (_) {}
           }
-          prevFrame = new Uint8ClampedArray(data);
-        }, 400);
+        });
+
+        // Auto-record up to 15s clip
+        const isRecording = state.camRecorder && state.camRecorder.state === 'recording';
+        if (state.camAutoMotionRec && !isRecording && Date.now() >= state.camCooldownUntil) {
+          startCameraMotionRecording(pctScore);
+        }
       }
 
-      function stopMotionLoop() {
-        clearInterval(motionTimer);
-        clearTimeout(motionStopTimeout);
-        motionTimer = null;
-        prevFrame = null;
-        stopAutoMotionRec();
-      }
-
-      async function openCamMedia() {
-        if (camStream) camStream.getTracks().forEach(t => t.stop());
+      function startCameraMotionRecording(score) {
+        if (!state.camStream) return;
         try {
-          camStream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: facing,
-              width: { ideal: lowPower ? 640 : 1280 },
-              height: { ideal: lowPower ? 360 : 720 },
-              frameRate: { ideal: lowPower ? 12 : 24 }
-            },
-            audio: !lowPower
-          });
-          document.getElementById('camVideo').srcObject = camStream;
-          setStatus('camDot', 'camMsg', 'live', lowPower ? 'Camera Active (Power Save)' : 'Camera Active (HD)');
-          if (motionAutoEnabled) startMotionLoop();
-        } catch (e) {
-          setStatus('camDot', 'camMsg', 'err', 'Camera error: ' + e.message);
+          const built = createRecorderSafe(state.camStream);
+          const rec = built.recorder;
+          state.camRecorder = rec;
+          state.camRecMime = built.mime;
+          state.camRecChunks = [];
+          state.camRecStartMs = Date.now();
+          el.camMimeText.textContent = built.mime;
+
+          rec.ondataavailable = function (ev) {
+            if (ev && ev.data && ev.data.size > 0) state.camRecChunks.push(ev.data);
+          };
+
+          rec.onstop = function () {
+            clearTimeout(state.camRecStopTimer);
+            clearInterval(state.camRecTickTimer);
+            el.camRecBadge.classList.add('hidden');
+            state.camCooldownUntil = Date.now() + MOTION_COOLDOWN_MS;
+            const durationSec = Math.max(1, Math.round((Date.now() - state.camRecStartMs) / 1000));
+            const chunks = state.camRecChunks.slice();
+            state.camRecChunks = [];
+            state.camRecorder = null;
+            broadcastCameraState();
+
+            if (!chunks.length) return;
+            const blobType = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
+            const blob = new Blob(chunks, { type: blobType });
+            if (blob.size > 0) {
+              uploadClipToDrive(blob, durationSec, score || state.camLastMotionScore);
+            }
+          };
+
+          rec.start(1000);
+          el.camRecBadge.classList.remove('hidden');
+          el.camRecText.textContent = 'REC 0s';
+          state.camRecTickTimer = setInterval(function () {
+            const elapsed = Math.floor((Date.now() - state.camRecStartMs) / 1000);
+            el.camRecText.textContent = 'REC ' + elapsed + 's';
+          }, 500);
+
+          state.camRecStopTimer = setTimeout(function () {
+            stopCameraRecording(false);
+          }, MOTION_CLIP_MAX_MS);
+
+          logEvent('Motion detected (' + score + '%) — recording up to 15s clip', 'warn');
+          broadcastCameraState();
+        } catch (err) {
+          logEvent('Motion recording failed: ' + err.message, 'err');
         }
       }
 
-      function syncPowerToMonitor() {
-        if (camConn && camConn.open) camConn.send({ type: 'power_sync', value: lowPower });
-      }
-
-      async function setCameraPower(nextState, notifyMonitor) {
-        lowPower = !!nextState;
-        updateCamPowerUI();
-        if (camStream) {
-          await openCamMedia();
-          if (camConn && camStream && camPeer) camPeer.call(camConn.peer, camStream);
+      function stopCameraRecording(discard) {
+        clearTimeout(state.camRecStopTimer);
+        clearInterval(state.camRecTickTimer);
+        if (state.camRecorder && state.camRecorder.state === 'recording') {
+          if (discard) state.camRecChunks = [];
+          try { state.camRecorder.stop(); } catch (_) {}
         }
-        if (notifyMonitor) syncPowerToMonitor();
+        el.camRecBadge.classList.add('hidden');
       }
 
-      async function startCam() {
-        const u = (document.getElementById('camUser').value || '').trim();
-        const p = document.getElementById('camPass').value || '';
-        if (!u || !p) { setStatus('camDot', 'camMsg', 'err', 'Enter Username & Password.'); return; }
-        syncCreds(u, p);
-        await enterFullscreenEl(document.documentElement);
-        await openCamMedia();
-        if (typeof window.Peer === 'undefined') {
-          setStatus('camDot', 'camMsg', 'err', 'PeerJS blocked/offline.');
+      /* ---------------- Google Drive Backup Upload (POST Base64) ---------------- */
+      function blobToBase64(blob) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onloadend = function () {
+            const res = String(reader.result || '');
+            const idx = res.indexOf(',');
+            resolve(idx !== -1 ? res.slice(idx + 1) : res);
+          };
+          reader.onerror = function () { reject(new Error('Failed to encode clip to Base64')); };
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      function setUploadStatus(status, detail, tone) {
+        state.camUploadStatus = status;
+        state.camUploadDetail = detail || status;
+        state.camUploadTone = tone || '';
+        setBadge(el.camUploadBadge, 'Drive: ' + status, tone || '');
+        if (el.camUploadDetail) el.camUploadDetail.textContent = state.camUploadDetail;
+        broadcastCameraState();
+      }
+
+      async function uploadClipToDrive(blob, durationSec, motionScore) {
+        if (!state.username || !state.password) {
+          setUploadStatus('Error', 'Missing Username/Password', 'err');
+          logEvent('Drive upload skipped: credentials missing', 'err');
           return;
         }
-        const id = await channelIdFromCreds(u, p);
-        if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
-        camPeer = new Peer(id);
-        camPeer.on('open', () => setStatus('camDot', 'camMsg', 'live', 'Online as "' + u + '".'));
-        camPeer.on('connection', conn => {
-          camConn = conn;
-          setStatus('camDot', 'camMsg', 'live', 'Monitor connected!');
-          conn.on('open', () => {
-            syncPowerToMonitor();
-            conn.send({ type: 'motion_sync', value: motionAutoEnabled });
+
+        const ext = mimeToExt(blob.type);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const filename = 'camguard_' + stamp + '.' + ext;
+
+        setUploadStatus('Uploading…', filename + ' (' + formatBytes(blob.size) + ')', 'warn');
+        logEvent('Uploading clip to Drive: ' + filename + ' (' + formatBytes(blob.size) + ')');
+
+        try {
+          const base64Data = await blobToBase64(blob);
+          const payload = {
+            action: 'upload',
+            username: state.username,
+            password: state.password,
+            filename: filename,
+            mimeType: blob.type || ('video/' + ext),
+            data: base64Data,
+            timestamp: new Date().toISOString(),
+            durationSec: durationSec,
+            motionScore: motionScore
+          };
+
+          // text/plain avoids CORS preflight OPTIONS failure on Google Apps Script
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            redirect: 'follow'
           });
-          conn.on('data', camCmd);
-          if (camStream) camPeer.call(conn.peer, camStream);
-        });
-        camPeer.on('call', call => {
-          call.answer();
-          call.on('stream', s => { const a = new Audio(); a.srcObject = s; a.play().catch(() => {}); });
-        });
-        camPeer.on('error', e => setStatus('camDot', 'camMsg', 'err', 'Peer error: ' + e.type));
-      }
 
-      function stopCam() {
-        stopMotionLoop();
-        if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-        if (camConn) { try { camConn.close(); } catch (_) {} camConn = null; }
-        if (camPeer) { try { camPeer.destroy(); } catch (_) {} camPeer = null; }
-        const vid = document.getElementById('camVideo');
-        if (vid) vid.srcObject = null;
-        setStatus('camDot', 'camMsg', '', 'Camera stopped');
-      }
-
-      async function camCmd(data) {
-        if (data === 'flip') {
-          facing = facing === 'environment' ? 'user' : 'environment';
-          await openCamMedia();
-          if (camConn && camStream) camPeer.call(camConn.peer, camStream);
-        } else if (data === 'flash') {
-          const track = camStream && camStream.getVideoTracks()[0];
-          if (track && track.getCapabilities && track.getCapabilities().torch) {
-            torchOn = !torchOn;
-            await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+          if (!res.ok) {
+            const errReason = res.status === 401 || res.status === 403
+              ? 'Auth failed (HTTP ' + res.status + ')'
+              : 'HTTP ' + res.status;
+            setUploadStatus('Error', errReason, 'err');
+            logEvent('Drive upload failed: ' + errReason, 'err');
+            return;
           }
-        } else if (data === 'siren') {
-          const active = toggleSiren();
-          if (camConn && camConn.open) camConn.send({ type: 'siren_sync', value: active });
-        } else if (data && typeof data === 'object' && data.type === 'power_sync') {
-          await setCameraPower(data.value, false);
-        } else if (data && typeof data === 'object' && data.type === 'motion_sync') {
-          motionAutoEnabled = !!data.value;
-          if (motionAutoEnabled) startMotionLoop();
-          else stopMotionLoop();
+
+          let json = null;
+          const rawText = await res.text();
+          try {
+            json = JSON.parse(rawText);
+          } catch (_) {
+            // Some Apps Script responses return plain text success
+            if (/ok|success|uploaded/i.test(rawText)) {
+              setUploadStatus('Uploaded', filename + ' at ' + nowTimeStr(), 'ok');
+              logEvent('Drive upload completed: ' + filename, 'ok');
+              return;
+            }
+            setUploadStatus('Error', 'Invalid response: ' + rawText.slice(0, 60), 'err');
+            logEvent('Drive upload parse error: ' + rawText.slice(0, 120), 'err');
+            return;
+          }
+
+          if (json && (json.ok === true || json.success === true || json.status === 'ok' || json.id)) {
+            setUploadStatus('Uploaded', filename + ' at ' + nowTimeStr(), 'ok');
+            logEvent('Drive upload completed: ' + filename, 'ok');
+          } else {
+            const reason = (json && (json.error || json.message)) || 'Rejected by script';
+            setUploadStatus('Error', reason, 'err');
+            logEvent('Drive upload error: ' + reason, 'err');
+          }
+        } catch (err) {
+          const reason = err && err.name === 'TypeError'
+            ? 'CORS / Network blocked'
+            : (err.message || 'Upload failed');
+          setUploadStatus('Error', reason, 'err');
+          logEvent('Drive upload error: ' + reason, 'err');
         }
       }
 
-      let monPeer = null, monConn = null, monStream = null;
-      let rot = 0, monPower = false, monMotion = false, talkStream = null, rec = null, chunks = [];
+      /* ---------------- MONITOR MODE ---------------- */
+      function updateMonitorUI() {
+        el.monPowerSaveBtn.classList.toggle('active-warn', state.monPowerSave);
+        el.monAutoMotionBtn.classList.toggle('active-ok', state.monAutoMotionRec);
+        el.monFlashBtn.classList.toggle('active-warn', state.monFlash);
+        el.monSirenBtn.classList.toggle('active-danger', state.monSiren);
+        el.monTalkBtn.classList.toggle('active-danger', state.monTalkActive);
+        el.monRecordBtn.classList.toggle('active-danger', state.monRecActive);
+        el.monRotBadge.textContent = state.monRotation + '°';
+        el.monMutePill.textContent = state.monMuted ? '🔇 Muted' : '🔊 Audio';
+        el.monitorVideo.muted = state.monMuted;
 
-      function updateMonPowerUI() {
-        const btn = document.getElementById('btnMonPower');
-        if (btn) btn.classList.toggle('on', monPower);
+        el.monEmpty.classList.toggle('hidden', Boolean(state.monRemoteStream));
+        el.monStateBadge.textContent = state.monConnected
+          ? (state.monPowerSave ? 'Power Save' : 'Live')
+          : (state.monDataConn ? 'Connecting…' : 'Offline');
+        el.monDot.className = 'dot' + (state.monConnected ? (state.monPowerSave ? ' warn' : ' ok') : ' err');
+
+        renderSessionClips();
       }
 
-      function updateMonMotionUI() {
-        const btn = document.getElementById('btnMonMotion');
-        if (btn) btn.classList.toggle('on', monMotion);
-      }
-
-      function triggerBrowserAlert(text) {
-        setStatus('monDot', 'monMsg', 'live', text);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          try { new Notification('CamGuard Alert', { body: text }); } catch (_) {}
-        }
-      }
-
+      /* Exact fit-without-crop rotation layout */
       function layoutMonitor() {
-        const stage = document.getElementById('monStage');
-        const vid = document.getElementById('monVideo');
-        if (!stage || !vid) return;
+        const stage = el.monitorStage;
+        const video = el.monitorVideo;
+        if (!stage || !video) return;
         const stageW = stage.clientWidth;
         const stageH = stage.clientHeight;
-        if (!stageW || !stageH) return;
+        if (stageW <= 0 || stageH <= 0) return;
 
-        const sideways = rot % 180 !== 0;
-        const rawW = vid.videoWidth || (sideways ? 720 : 1280);
-        const rawH = vid.videoHeight || (sideways ? 1280 : 720);
-        const ratio = rawW / rawH;
+        const vidW = video.videoWidth || 16;
+        const vidH = video.videoHeight || 9;
+        const rot = ((state.monRotation % 360) + 360) % 360;
+        const swapped = (rot === 90 || rot === 270);
 
-        if (sideways) {
-          vid.style.width = stageH + 'px';
-          vid.style.height = stageW + 'px';
-          vid.style.transform = 'rotate(' + rot + 'deg)';
-        } else {
-          let w = stageW;
-          let h = w / ratio;
-          if (h > stageH) { h = stageH; w = h * ratio; }
-          vid.style.width = w + 'px';
-          vid.style.height = h + 'px';
-          vid.style.transform = 'rotate(' + rot + 'deg)';
-        }
+        const fitW = swapped ? vidH : vidW;
+        const fitH = swapped ? vidW : vidH;
+        const scale = Math.min(stageW / fitW, stageH / fitH);
+
+        video.style.position = 'absolute';
+        video.style.left = '50%';
+        video.style.top = '50%';
+        video.style.width = (vidW * scale) + 'px';
+        video.style.height = (vidH * scale) + 'px';
+        video.style.maxWidth = 'none';
+        video.style.maxHeight = 'none';
+        video.style.objectFit = 'contain';
+        video.style.transformOrigin = 'center center';
+        video.style.transform = 'translate(-50%, -50%) rotate(' + rot + 'deg)';
       }
 
-      async function connectMonitor() {
-        const u = (document.getElementById('monUser').value || '').trim();
-        const p = document.getElementById('monPass').value || '';
-        if (!u || !p) { setStatus('monDot', 'monMsg', 'err', 'Enter Username & Password.'); return; }
-        syncCreds(u, p);
-        if ('Notification' in window && Notification.permission === 'default') {
-          try { await Notification.requestPermission(); } catch (_) {}
+      function stopMonitorTalk() {
+        if (state.monTalkCall) {
+          try { state.monTalkCall.close(); } catch (_) {}
+          state.monTalkCall = null;
         }
-        await loadDriveClips(u, p);
+        if (state.monTalkStream) {
+          state.monTalkStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+          state.monTalkStream = null;
+        }
+        state.monTalkActive = false;
+        el.monTalkBtn.classList.remove('active-danger');
+      }
 
-        if (typeof window.Peer === 'undefined') {
-          setStatus('monDot', 'monMsg', 'err', 'PeerJS blocked/offline.');
+      function stopMonitorSession() {
+        stopMonitorTalk();
+        stopMonitorManualRecord();
+        destroyPeer();
+        state.monConnected = false;
+        state.monRemoteStream = null;
+        el.monitorVideo.srcObject = null;
+        el.monMotionBadge.classList.add('hidden');
+        el.monCamBatBadge.classList.add('hidden');
+        el.monDriveSyncBadge.classList.add('hidden');
+        updateMonitorUI();
+      }
+
+      function scheduleMonitorReconnect() {
+        if (state.mode !== 'monitor' || !state.channelId) return;
+        if (state.monReconnectTimer) clearTimeout(state.monReconnectTimer);
+        state.monReconnectAttempt = Math.min(state.monReconnectAttempt + 1, 5);
+        const delay = Math.min(8000, 2000 + state.monReconnectAttempt * 1200);
+        el.monEmptyText.textContent = 'Camera offline. Retrying in ' + Math.round(delay / 1000) + 's…';
+        state.monReconnectTimer = setTimeout(function () {
+          if (state.mode === 'monitor' && !state.monConnected) {
+            connectMonitorData();
+          }
+        }, delay);
+      }
+
+      function startMonitorPeer() {
+        stopMonitorSession();
+        if (!state.channelId) {
+          el.monEmptyText.textContent = 'Enter Username & Password to connect.';
           return;
         }
-        const target = await channelIdFromCreds(u, p);
-        if (monPeer) { try { monPeer.destroy(); } catch (_) {} monPeer = null; }
-        monPeer = new Peer();
-        setStatus('monDot', 'monMsg', '', 'Connecting as "' + u + '"...');
-        monPeer.on('open', () => {
-          monConn = monPeer.connect(target);
-          monConn.on('open', () => setStatus('monDot', 'monMsg', '', 'Connected! Waiting for video...'));
-          monConn.on('data', data => {
-            if (data && typeof data === 'object' && data.type === 'power_sync') {
-              monPower = !!data.value;
-              updateMonPowerUI();
-              setStatus('monDot', 'monMsg', 'live', monPower ? 'Power Save ON' : 'Power Save OFF');
-            } else if (data && typeof data === 'object' && data.type === 'siren_sync') {
-              document.getElementById('btnMonSiren').classList.toggle('on', !!data.value);
-            } else if (data && typeof data === 'object' && data.type === 'motion_sync') {
-              monMotion = !!data.value;
-              updateMonMotionUI();
-            } else if (data && typeof data === 'object' && data.type === 'motion_alert') {
-              triggerBrowserAlert('Motion detected at ' + (data.time || 'now'));
-            } else if (data && typeof data === 'object' && data.type === 'clip_uploaded') {
-              setStatus('monDot', 'monMsg', 'live', 'New Drive clip uploaded: ' + (data.name || 'Motion'));
-              loadDriveClips(u, p);
+        if (typeof window.Peer !== 'function') {
+          el.monEmptyText.textContent = 'PeerJS CDN unavailable. Drive Backup clips still work below.';
+          setGlobalStatus('PeerJS Offline', 'err');
+          return;
+        }
+
+        const monPeerId = state.channelId + '-mon-' + state.monSessionId + '-' + Math.floor(Math.random() * 90 + 10);
+        setGlobalStatus('Connecting…', 'warn');
+
+        try {
+          const peer = new window.Peer(monPeerId, { config: PEER_ICE_CONFIG, debug: 0 });
+          state.peer = peer;
+
+          peer.on('open', function () {
+            logEvent('Monitor ready, dialing camera…');
+            connectMonitorData();
+          });
+
+          peer.on('call', function (call) {
+            state.monMediaCall = call;
+            call.answer(); // receive live video+audio from camera
+            call.on('stream', function (stream) {
+              state.monRemoteStream = stream;
+              state.monConnected = true;
+              state.monReconnectAttempt = 0;
+              el.monitorVideo.srcObject = stream;
+              el.monitorVideo.muted = state.monMuted;
+              el.monitorVideo.play().catch(function () {});
+              layoutMonitor();
+              updateMonitorUI();
+              setGlobalStatus('Live Connected', 'ok');
+              logEvent('Live video stream connected', 'ok');
+            });
+            call.on('close', function () {
+              state.monConnected = false;
+              state.monRemoteStream = null;
+              el.monitorVideo.srcObject = null;
+              updateMonitorUI();
+              setGlobalStatus('Disconnected', 'warn');
+              scheduleMonitorReconnect();
+            });
+            call.on('error', function () {
+              state.monConnected = false;
+              updateMonitorUI();
+              scheduleMonitorReconnect();
+            });
+          });
+
+          peer.on('error', function (err) {
+            const kind = err && err.type ? err.type : 'error';
+            if (kind === 'peer-unavailable') {
+              el.monEmptyText.textContent = 'Camera is not live yet. Waiting…';
+              setGlobalStatus('Waiting for Camera', 'warn');
+              scheduleMonitorReconnect();
+            } else {
+              logEvent('Monitor PeerJS [' + kind + ']: ' + (err.message || kind), 'warn');
             }
           });
-          monConn.on('error', () => setStatus('monDot', 'monMsg', 'err', 'Connection failed.'));
+        } catch (err) {
+          logEvent('Monitor peer init failed: ' + err.message, 'err');
+        }
+      }
+
+      function connectMonitorData() {
+        if (!state.peer || state.peer.destroyed || !state.channelId) return;
+        const targetId = getCameraPeerId();
+        if (state.monDataConn) {
+          try { state.monDataConn.close(); } catch (_) {}
+          state.monDataConn = null;
+        }
+        try {
+          const conn = state.peer.connect(targetId, { reliable: true });
+          state.monDataConn = conn;
+          updateMonitorUI();
+
+          conn.on('open', function () {
+            try { conn.send({ type: 'auth', token: state.authToken }); } catch (_) {}
+          });
+
+          conn.on('data', function (data) {
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'authOk') {
+              logEvent('Authenticated with Camera', 'ok');
+              try { conn.send({ type: 'cmd', action: 'requestState' }); } catch (_) {}
+            } else if (data.type === 'authFail') {
+              logEvent('Camera rejected login: ' + (data.reason || 'Invalid credentials'), 'err');
+              toast('Auth failed: check Username & Password', 'err');
+              setGlobalStatus('Auth Failed', 'err');
+              el.monEmptyText.textContent = 'Authentication failed. Verify Username & Password.';
+            } else if (data.type === 'state') {
+              applyRemoteCameraState(data);
+            } else if (data.type === 'motion') {
+              el.monMotionBadge.classList.remove('hidden');
+              el.monMotionBadge.textContent = '⚡ MOTION ' + (data.score ? data.score + '%' : '');
+              if (state.monMotionHideTimer) clearTimeout(state.monMotionHideTimer);
+              state.monMotionHideTimer = setTimeout(function () {
+                el.monMotionBadge.classList.add('hidden');
+              }, 3000);
+            }
+          });
+
+          conn.on('close', function () {
+            state.monDataConn = null;
+            if (state.monConnected) {
+              state.monConnected = false;
+              setGlobalStatus('Reconnecting…', 'warn');
+            }
+            updateMonitorUI();
+            scheduleMonitorReconnect();
+          });
+
+          conn.on('error', function () {
+            state.monDataConn = null;
+            updateMonitorUI();
+          });
+        } catch (err) {
+          logEvent('Connect error: ' + err.message, 'warn');
+          scheduleMonitorReconnect();
+        }
+      }
+
+      function applyRemoteCameraState(s) {
+        if (typeof s.powerSave === 'boolean') {
+          state.monPowerSave = s.powerSave;
+          state.camPowerSave = s.powerSave;
+          saveState();
+        }
+        if (typeof s.autoMotionRec === 'boolean') {
+          state.monAutoMotionRec = s.autoMotionRec;
+          state.camAutoMotionRec = s.autoMotionRec;
+          saveState();
+        }
+        if (typeof s.flash === 'boolean') state.monFlash = s.flash;
+        if (typeof s.flashSupported === 'boolean') state.monFlashSupported = s.flashSupported;
+        if (typeof s.siren === 'boolean') state.monSiren = s.siren;
+
+        if (typeof s.battery === 'number') {
+          el.monCamBatBadge.textContent = '🔋 ' + s.battery + '%';
+          el.monCamBatBadge.classList.remove('hidden');
+        }
+        if (s.uploadStatus) {
+          el.monDriveSyncBadge.textContent = 'Drive: ' + s.uploadStatus;
+          el.monDriveSyncBadge.classList.remove('hidden');
+        }
+        updateMonitorUI();
+      }
+
+      function sendMonitorCmd(action, value) {
+        if (!state.monDataConn || !state.monDataConn.open) {
+          toast('Camera not connected yet', 'warn');
+          return false;
+        }
+        try {
+          state.monDataConn.send({ type: 'cmd', action: action, value: value });
+          return true;
+        } catch (err) {
+          logEvent('Command failed: ' + err.message, 'err');
+          return false;
+        }
+      }
+
+      async function toggleMonitorTalk() {
+        if (state.monTalkActive) {
+          stopMonitorTalk();
+          toast('Talk ended');
+          return;
+        }
+        if (!state.peer || state.peer.destroyed || !state.monConnected) {
+          toast('Connect to camera before using Talk', 'warn');
+          return;
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          toast('Microphone unavailable (requires HTTPS/localhost)', 'err');
+          return;
+        }
+        try {
+          const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          state.monTalkStream = micStream;
+          const call = state.peer.call(getCameraPeerId(), micStream, {
+            metadata: { kind: 'talk', authToken: state.authToken }
+          });
+          state.monTalkCall = call;
+          state.monTalkActive = true;
+          el.monTalkBtn.classList.add('active-danger');
+          toast('Talking to camera…', 'ok');
+          call.on('close', function () { stopMonitorTalk(); });
+          call.on('error', function () { stopMonitorTalk(); });
+        } catch (err) {
+          toast('Mic error: ' + err.message, 'err');
+          logEvent('Talk mic error: ' + err.message, 'err');
+        }
+      }
+
+      function toggleMonitorManualRecord() {
+        if (state.monRecActive) {
+          stopMonitorManualRecord();
+          return;
+        }
+        if (!state.monRemoteStream) {
+          toast('No live video to record', 'warn');
+          return;
+        }
+        try {
+          const built = createRecorderSafe(state.monRemoteStream);
+          const rec = built.recorder;
+          state.monRecorder = rec;
+          state.monRecMime = built.mime;
+          state.monRecChunks = [];
+          state.monRecStartMs = Date.now();
+          state.monRecActive = true;
+
+          rec.ondataavailable = function (ev) {
+            if (ev && ev.data && ev.data.size > 0) state.monRecChunks.push(ev.data);
+          };
+
+          rec.onstop = function () {
+            clearInterval(state.monRecTickTimer);
+            state.monRecActive = false;
+            el.monRecBadge.classList.add('hidden');
+            el.monRecordBtn.classList.remove('active-danger');
+
+            const durationSec = Math.max(1, Math.round((Date.now() - state.monRecStartMs) / 1000));
+            const chunks = state.monRecChunks.slice();
+            state.monRecChunks = [];
+            state.monRecorder = null;
+
+            if (chunks.length) {
+              const type = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
+              const blob = new Blob(chunks, { type: type });
+              const ext = mimeToExt(type);
+              const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+              const clip = {
+                id: 'ses-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                name: 'CamGuard_' + stamp + '.' + ext,
+                url: URL.createObjectURL(blob),
+                mimeType: type,
+                size: blob.size,
+                durationSec: durationSec,
+                createdAt: new Date().toLocaleTimeString()
+              };
+              state.sessionClips.unshift(clip);
+              renderSessionClips();
+              toast('Saved to Session Clips', 'ok');
+              logEvent('Manual clip saved: ' + clip.name + ' (' + formatBytes(clip.size) + ')', 'ok');
+            }
+          };
+
+          rec.start(1000);
+          el.monRecBadge.classList.remove('hidden');
+          el.monRecordBtn.classList.add('active-danger');
+          el.monRecText.textContent = 'REC 0s';
+          state.monRecTickTimer = setInterval(function () {
+            const elapsed = Math.floor((Date.now() - state.monRecStartMs) / 1000);
+            el.monRecText.textContent = 'REC ' + elapsed + 's';
+          }, 500);
+          logEvent('Manual session recording started (' + built.mime + ')', 'ok');
+        } catch (err) {
+          toast('Record failed: ' + err.message, 'err');
+          logEvent('Manual record error: ' + err.message, 'err');
+        }
+      }
+
+      function stopMonitorManualRecord() {
+        clearInterval(state.monRecTickTimer);
+        if (state.monRecorder && state.monRecorder.state === 'recording') {
+          try { state.monRecorder.stop(); } catch (_) {}
+        }
+      }
+
+      function renderSessionClips() {
+        const container = el.sessionClipsContainer;
+        if (!container) return;
+        if (!state.sessionClips.length) {
+          container.innerHTML = '<div class="empty-state">Use the Record button to capture manual local clips for instant download.</div>';
+          return;
+        }
+        container.innerHTML = '';
+        state.sessionClips.forEach(function (clip) {
+          const row = document.createElement('div');
+          row.className = 'clip-row';
+
+          const info = document.createElement('div');
+          info.className = 'clip-info';
+          info.innerHTML =
+            '<div class="clip-name">' + escapeHtml(clip.name) + '</div>' +
+            '<div class="clip-meta">' + escapeHtml(clip.createdAt) + ' · ' + formatDuration(clip.durationSec) + ' · ' + formatBytes(clip.size) + '</div>';
+
+          const actions = document.createElement('div');
+          actions.className = 'clip-actions';
+
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'btn btn-sm btn-primary';
+          playBtn.textContent = '▶ Play';
+          playBtn.addEventListener('click', function () {
+            openClipModal({
+              title: clip.name,
+              videoUrl: clip.url,
+              downloadUrl: clip.url,
+              meta: clip.createdAt + ' · ' + formatDuration(clip.durationSec) + ' · ' + formatBytes(clip.size)
+            });
+          });
+
+          const dlLink = document.createElement('a');
+          dlLink.className = 'btn btn-sm';
+          dlLink.href = clip.url;
+          dlLink.download = clip.name;
+          dlLink.textContent = '⬇';
+          dlLink.title = 'Download clip';
+
+          actions.appendChild(playBtn);
+          actions.appendChild(dlLink);
+          row.appendChild(info);
+          row.appendChild(actions);
+          container.appendChild(row);
         });
-        monPeer.on('call', call => {
-          call.answer();
-          call.on('stream', s => {
-            monStream = s;
-            const vid = document.getElementById('monVideo');
-            vid.srcObject = s;
-            vid.onloadedmetadata = layoutMonitor;
-            setStatus('monDot', 'monMsg', 'live', 'Live stream connected!');
+      }
+
+      function clearSessionClips() {
+        state.sessionClips.forEach(function (c) {
+          try { URL.revokeObjectURL(c.url); } catch (_) {}
+        });
+        state.sessionClips = [];
+        renderSessionClips();
+      }
+
+      /* ---------------- Google Drive 36h Clip Gallery (GET, No Google Login) ---------------- */
+      function buildDrivePreviewUrl(clip) {
+        if (clip.id) return 'https://drive.google.com/file/d/' + encodeURIComponent(clip.id) + '/preview';
+        const m = String(clip.url || '').match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (m) return 'https://drive.google.com/file/d/' + encodeURIComponent(m[1]) + '/preview';
+        return clip.previewUrl || '';
+      }
+
+      function buildDriveDirectUrl(clip) {
+        if (clip.dataUrl) return clip.dataUrl;
+        if (clip.directUrl) return clip.directUrl;
+        if (clip.downloadUrl) return clip.downloadUrl;
+        if (clip.id) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(clip.id);
+        return clip.url || '';
+      }
+
+      function renderDriveState(message, kind, badgeText, badgeTone) {
+        setBadge(el.driveListStatusBadge, badgeText, badgeTone);
+        el.driveClipsContainer.innerHTML =
+          '<div class="empty-state' + (kind ? ' ' + kind : '') + '">' + escapeHtml(message) + '</div>';
+      }
+
+      async function loadDriveClips() {
+        const hasCreds = await updateDerivedCredentials();
+        if (!hasCreds) {
+          renderDriveState('Enter Username & Password first to load Drive clips.', 'auth-err', 'Missing Login', 'err');
+          return;
+        }
+        if (state.driveLoading) return;
+        state.driveLoading = true;
+        el.refreshDriveBtn.disabled = true;
+        setBadge(el.driveListStatusBadge, 'Loading…', 'warn');
+
+        const url = GAS_WEB_APP_URL +
+          '?action=list' +
+          '&username=' + encodeURIComponent(state.username) +
+          '&password=' + encodeURIComponent(state.password) +
+          '&hours=' + RETENTION_HOURS +
+          '&_t=' + Date.now();
+
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            cache: 'no-store',
+            redirect: 'follow'
+          });
+
+          if (res.type === 'opaque') {
+            renderDriveState('CORS blocked opaque response. Verify Web App access is set to "Anyone".', 'cors-err', 'CORS', 'warn');
+            logEvent('Drive GET returned opaque response (CORS)', 'warn');
+            return;
+          }
+
+          if (res.status === 401 || res.status === 403) {
+            renderDriveState('Auth failed — Username or Password rejected (HTTP ' + res.status + ').', 'auth-err', 'Auth failed', 'err');
+            logEvent('Drive GET auth failed (HTTP ' + res.status + ')', 'err');
+            return;
+          }
+
+          if (!res.ok) {
+            renderDriveState('Drive server returned HTTP ' + res.status + '.', 'cors-err', 'Error ' + res.status, 'err');
+            logEvent('Drive GET HTTP error: ' + res.status, 'err');
+            return;
+          }
+
+          const rawText = await res.text();
+          let data;
+          try {
+            data = JSON.parse(rawText);
+          } catch (_) {
+            if (/auth|unauthoriz|invalid|password|denied/i.test(rawText)) {
+              renderDriveState('Auth failed — invalid Username or Password.', 'auth-err', 'Auth failed', 'err');
+            } else {
+              renderDriveState('Unexpected response from Google Apps Script (check deployment).', 'cors-err', 'Bad Response', 'warn');
+            }
+            return;
+          }
+
+          if (data && data.ok === false) {
+            const errMsg = String(data.error || data.message || 'Access denied');
+            if (/auth|unauth|password|credential|denied|forbidden|invalid/i.test(errMsg)) {
+              renderDriveState('Auth failed: ' + errMsg, 'auth-err', 'Auth failed', 'err');
+              logEvent('Drive GET auth failed: ' + errMsg, 'err');
+            } else {
+              renderDriveState('Drive error: ' + errMsg, 'cors-err', 'Error', 'err');
+              logEvent('Drive GET error: ' + errMsg, 'err');
+            }
+            return;
+          }
+
+          const list = Array.isArray(data)
+            ? data
+            : (Array.isArray(data.clips) ? data.clips : (Array.isArray(data.files) ? data.files : []));
+
+          const cutoff = Date.now() - RETENTION_HOURS * 3600 * 1000;
+          const filtered = list.filter(function (item) {
+            const ts = item.createdAt || item.timestamp || item.date;
+            if (!ts) return true;
+            const parsed = Date.parse(ts);
+            return isNaN(parsed) ? true : parsed >= cutoff;
+          });
+
+          state.driveClips = filtered;
+
+          if (!filtered.length) {
+            renderDriveState('Empty — no backup clips found in the last 36 hours.', '', 'Empty', '');
+            logEvent('Drive list loaded: 0 clips (36h)');
+            return;
+          }
+
+          setBadge(el.driveListStatusBadge, filtered.length + ' clip' + (filtered.length > 1 ? 's' : ''), 'ok');
+          el.driveClipsContainer.innerHTML = '';
+
+          filtered.forEach(function (clip) {
+            const row = document.createElement('div');
+            row.className = 'clip-row';
+            const label = clip.name || clip.filename || clip.id || 'Motion Clip';
+            const when = clip.createdAt || clip.timestamp ? new Date(clip.createdAt || clip.timestamp).toLocaleString() : 'Within 36h';
+            const sz = clip.size ? ' · ' + formatBytes(Number(clip.size)) : '';
+
+            const info = document.createElement('div');
+            info.className = 'clip-info';
+            info.innerHTML =
+              '<div class="clip-name">' + escapeHtml(label) + '</div>' +
+              '<div class="clip-meta">' + escapeHtml(when + sz) + '</div>';
+
+            const actions = document.createElement('div');
+            actions.className = 'clip-actions';
+
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'btn btn-sm btn-primary';
+            playBtn.textContent = '▶ Play';
+            playBtn.addEventListener('click', function () {
+              openClipModal({
+                title: label,
+                videoUrl: buildDriveDirectUrl(clip),
+                iframeUrl: buildDrivePreviewUrl(clip),
+                downloadUrl: buildDriveDirectUrl(clip),
+                meta: when + sz
+              });
+            });
+
+            actions.appendChild(playBtn);
+            row.appendChild(info);
+            row.appendChild(actions);
+            el.driveClipsContainer.appendChild(row);
+          });
+
+          logEvent('Drive list loaded: ' + filtered.length + ' clip(s)', 'ok');
+        } catch (err) {
+          if (err && err.name === 'TypeError') {
+            renderDriveState('CORS / Network error — could not reach Apps Script. Ensure Web App is deployed as "Anyone" with CORS support.', 'cors-err', 'CORS', 'warn');
+            logEvent('Drive GET CORS/Network error', 'warn');
+          } else {
+            renderDriveState('Load error: ' + (err.message || 'Unknown error'), 'cors-err', 'Error', 'err');
+            logEvent('Drive GET error: ' + (err.message || 'Unknown'), 'err');
+          }
+        } finally {
+          state.driveLoading = false;
+          el.refreshDriveBtn.disabled = false;
+        }
+      }
+
+      /* ---------------- Modal Video Player ---------------- */
+      function openClipModal(opts) {
+        el.modalTitle.textContent = opts.title || 'Clip Player';
+        el.modalMeta.textContent = opts.meta || '';
+
+        if (opts.downloadUrl) {
+          el.modalDownloadLink.href = opts.downloadUrl;
+          el.modalDownloadLink.download = opts.title || 'camguard-clip';
+          el.modalDownloadLink.classList.remove('hidden');
+        } else {
+          el.modalDownloadLink.classList.add('hidden');
+        }
+
+        el.modalVideo.classList.remove('hidden');
+        el.modalIframe.classList.add('hidden');
+        el.modalIframe.src = '';
+
+        const fallbackToIframe = function () {
+          if (opts.iframeUrl) {
+            el.modalVideo.pause();
+            el.modalVideo.classList.add('hidden');
+            el.modalIframe.src = opts.iframeUrl;
+            el.modalIframe.classList.remove('hidden');
+          }
+        };
+
+        el.modalVideo.onerror = fallbackToIframe;
+        if (opts.videoUrl) {
+          el.modalVideo.src = opts.videoUrl;
+          el.modalVideo.play().catch(function () {});
+        } else if (opts.iframeUrl) {
+          fallbackToIframe();
+        }
+
+        el.playerModal.classList.remove('hidden');
+      }
+
+      function closeClipModal() {
+        el.playerModal.classList.add('hidden');
+        try {
+          el.modalVideo.pause();
+          el.modalVideo.removeAttribute('src');
+          el.modalVideo.load();
+        } catch (_) {}
+        el.modalIframe.src = '';
+        el.modalIframe.classList.add('hidden');
+        el.modalVideo.classList.remove('hidden');
+      }
+
+      /* ---------------- Clock ---------------- */
+      function updateClocks() {
+        const t = nowTimeStr();
+        if (el.camClock) el.camClock.textContent = t;
+        if (el.monClock) el.monClock.textContent = t;
+      }
+
+      /* ---------------- Event Wiring (addEventListener only) ---------------- */
+      function bindEvents() {
+        // Mode switcher
+        el.modeCameraBtn.addEventListener('click', function () {
+          setMode('camera');
+        });
+        el.modeMonitorBtn.addEventListener('click', function () {
+          setMode('monitor');
+        });
+
+        // Password toggle
+        el.togglePwdBtn.addEventListener('click', function () {
+          const isPwd = el.credPassword.type === 'password';
+          el.credPassword.type = isPwd ? 'text' : 'password';
+          el.togglePwdBtn.textContent = isPwd ? '🙈' : '👁️';
+        });
+
+        // Credentials persistence & sync
+        const onCredChange = function () {
+          clearTimeout(state.credDebounceTimer);
+          state.credDebounceTimer = setTimeout(async function () {
+            const ok = await updateDerivedCredentials();
+            const key = state.username + '::' + state.password;
+            if (ok && key !== state.lastCredKey) {
+              state.lastCredKey = key;
+              if (state.mode === 'monitor') {
+                startMonitorPeer();
+              } else if (state.mode === 'camera' && state.camActive) {
+                startCameraPeer();
+              }
+            }
+          }, 300);
+        };
+        el.credUsername.addEventListener('input', onCredChange);
+        el.credPassword.addEventListener('input', onCredChange);
+
+        // Cross-tab localStorage sync
+        window.addEventListener('storage', function (ev) {
+          if (ev.key !== STORAGE_KEY || !ev.newValue) return;
+          try {
+            const next = JSON.parse(ev.newValue);
+            if (typeof next.username === 'string' && next.username !== state.username) {
+              state.username = next.username;
+              el.credUsername.value = next.username;
+            }
+            if (typeof next.password === 'string' && next.password !== state.password) {
+              state.password = next.password;
+              el.credPassword.value = next.password;
+            }
+            if (typeof next.powerSave === 'boolean') {
+              if (state.mode === 'camera' && next.powerSave !== state.camPowerSave) {
+                applyCameraPowerSave(next.powerSave, false);
+              } else if (state.mode === 'monitor' && next.powerSave !== state.monPowerSave) {
+                state.monPowerSave = next.powerSave;
+                updateMonitorUI();
+              }
+            }
+            updateDerivedCredentials();
+          } catch (_) {}
+        });
+
+        // Camera Mode — strictly 4 buttons
+        el.camStartBtn.addEventListener('click', function () {
+          startCamera();
+        });
+        el.camStopBtn.addEventListener('click', function () {
+          stopCamera(false);
+        });
+        el.camBlackBtn.addEventListener('click', function () {
+          setBlackScreen(!state.camBlack);
+        });
+        el.camPowerSaveBtn.addEventListener('click', function () {
+          applyCameraPowerSave(!state.camPowerSave, false);
+        });
+
+        // Black screen double-tap restore (touch + mouse)
+        el.blackOverlay.addEventListener('touchend', function (ev) {
+          ev.preventDefault();
+          handleBlackOverlayTap();
+        });
+        el.blackOverlay.addEventListener('dblclick', function () {
+          setBlackScreen(false);
+          toast('Screen restored', 'ok');
+        });
+
+        // Monitor Mode — 9 controls
+        el.monTalkBtn.addEventListener('click', function () {
+          toggleMonitorTalk();
+        });
+        el.monFlipBtn.addEventListener('click', function () {
+          if (sendMonitorCmd('flip')) toast('Flipping camera…');
+        });
+        el.monFlashBtn.addEventListener('click', function () {
+          const next = !state.monFlash;
+          if (sendMonitorCmd('flash', next)) {
+            state.monFlash = next;
+            updateMonitorUI();
+          }
+        });
+        el.monRotateBtn.addEventListener('click', function () {
+          state.monRotation = (state.monRotation + 90) % 360;
+          saveState();
+          layoutMonitor();
+          updateMonitorUI();
+        });
+        el.monFullscreenBtn.addEventListener('click', function () {
+          if (isFullscreenActive()) {
+            exitFullscreenSafe();
+          } else {
+            requestFullscreenSafe(el.monitorStage);
+          }
+        });
+        el.monPowerSaveBtn.addEventListener('click', function () {
+          const next = !state.monPowerSave;
+          state.monPowerSave = next;
+          state.camPowerSave = next;
+          saveState();
+          updateMonitorUI();
+          if (sendMonitorCmd('powerSave', next)) {
+            toast('Power Save ' + (next ? 'ON' : 'OFF'));
+          }
+        });
+        el.monAutoMotionBtn.addEventListener('click', function () {
+          const next = !state.monAutoMotionRec;
+          state.monAutoMotionRec = next;
+          state.camAutoMotionRec = next;
+          saveState();
+          updateMonitorUI();
+          if (sendMonitorCmd('autoMotionRec', next)) {
+            toast('Auto Motion Rec ' + (next ? 'ON' : 'OFF'));
+          }
+        });
+        el.monRecordBtn.addEventListener('click', function () {
+          toggleMonitorManualRecord();
+        });
+        el.monSirenBtn.addEventListener('click', function () {
+          const next = !state.monSiren;
+          if (sendMonitorCmd('siren', next)) {
+            state.monSiren = next;
+            updateMonitorUI();
+            toast(next ? 'Siren ON' : 'Siren OFF', next ? 'warn' : 'ok');
+          }
+        });
+
+        // Monitor audio mute overlay pill
+        el.monMutePill.addEventListener('click', function () {
+          state.monMuted = !state.monMuted;
+          updateMonitorUI();
+        });
+
+        // Drive clips & session clips
+        el.refreshDriveBtn.addEventListener('click', function () {
+          loadDriveClips();
+        });
+        el.clearSessionClipsBtn.addEventListener('click', function () {
+          clearSessionClips();
+        });
+
+        // Log & manual reconnect
+        el.clearLogBtn.addEventListener('click', function () {
+          el.logBox.innerHTML = '';
+        });
+        el.reconnectBtn.addEventListener('click', async function () {
+          await updateDerivedCredentials();
+          const ok = await loadPeerJsScript();
+          if (!ok) {
+            toast('PeerJS CDN unreachable', 'err');
+            return;
+          }
+          if (state.mode === 'camera' && state.camActive) {
+            startCameraPeer();
+          } else if (state.mode === 'monitor') {
+            startMonitorPeer();
+          }
+        });
+
+        // Modal player close
+        el.closeModalBtn.addEventListener('click', closeClipModal);
+        el.playerModal.addEventListener('click', function (ev) {
+          if (ev.target === el.playerModal) closeClipModal();
+        });
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape' && !el.playerModal.classList.contains('hidden')) {
+            closeClipModal();
+          }
+        });
+
+        // Layout reflow triggers for layoutMonitor()
+        el.monitorVideo.addEventListener('loadedmetadata', layoutMonitor);
+        el.monitorVideo.addEventListener('resize', layoutMonitor);
+        window.addEventListener('resize', layoutMonitor);
+        window.addEventListener('orientationchange', function () {
+          setTimeout(layoutMonitor, 120);
+        });
+        document.addEventListener('fullscreenchange', function () {
+          setTimeout(layoutMonitor, 80);
+        });
+        document.addEventListener('webkitfullscreenchange', function () {
+          setTimeout(layoutMonitor, 80);
+        });
+        if (typeof window.ResizeObserver === 'function' && el.monitorStage) {
+          state.resizeObserver = new ResizeObserver(function () {
             layoutMonitor();
           });
+          state.resizeObserver.observe(el.monitorStage);
+        }
+
+        // Re-acquire Wake Lock when returning to Camera tab
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && state.mode === 'camera' && state.camActive) {
+            acquireWakeLock();
+          }
         });
-        monPeer.on('error', e => setStatus('monDot', 'monMsg', 'err', 'Peer error: ' + e.type));
+
+        // Clean shutdown
+        window.addEventListener('beforeunload', function () {
+          if (state.camActive) stopCamera(true);
+          stopMonitorTalk();
+        });
       }
 
-      function sendMon(cmd) { if (monConn && monConn.open) monConn.send(cmd); }
+      /* ---------------- Boot ---------------- */
+      document.addEventListener('DOMContentLoaded', async function () {
+        cacheElements();
+        pendingBootErrors.forEach(function (msg) { logEvent(msg, 'err'); });
+        pendingBootErrors.length = 0;
 
-      function bindEvents() {
-        initCreds();
-        detectOS();
-
-        document.getElementById('tabCam').addEventListener('click', () => switchMode('cam'));
-        document.getElementById('tabMonitor').addEventListener('click', () => switchMode('monitor'));
-        document.getElementById('btnClosePlayer').addEventListener('click', closePlayer);
-
-        document.getElementById('btnStartCam').addEventListener('click', startCam);
-        document.getElementById('btnStopCam').addEventListener('click', stopCam);
-        document.getElementById('btnCamBlack').addEventListener('click', () => document.getElementById('blackout').classList.add('show'));
-        document.getElementById('btnCamPower').addEventListener('click', () => setCameraPower(!lowPower, true));
-
-        let lastTap = 0;
-        document.getElementById('blackout').addEventListener('click', function () {
-          const now = Date.now();
-          if (now - lastTap < 350) this.classList.remove('show');
-          lastTap = now;
-        });
-
-        document.getElementById('btnConnectMon').addEventListener('click', connectMonitor);
-        document.getElementById('btnSyncClips').addEventListener('click', () => {
-          const { u, p } = getActiveCreds(false);
-          syncCreds(u, p);
-          loadDriveClips(u, p);
-        });
-
-        document.getElementById('btnMonFlip').addEventListener('click', () => sendMon('flip'));
-        document.getElementById('btnMonFlash').addEventListener('click', () => sendMon('flash'));
-        document.getElementById('btnMonSiren').addEventListener('click', () => sendMon('siren'));
-
-        document.getElementById('btnMonPower').addEventListener('click', () => {
-          monPower = !monPower;
-          updateMonPowerUI();
-          sendMon({ type: 'power_sync', value: monPower });
-        });
-
-        document.getElementById('btnMonMotion').addEventListener('click', () => {
-          monMotion = !monMotion;
-          updateMonMotionUI();
-          sendMon({ type: 'motion_sync', value: monMotion });
-        });
-
-        document.getElementById('btnMonRotate').addEventListener('click', () => {
-          rot = (rot + 90) % 360;
-          layoutMonitor();
-        });
-
-        document.getElementById('btnMonFull').addEventListener('click', async () => {
-          const stage = document.getElementById('monStage');
-          if (!document.fullscreenElement) await enterFullscreenEl(stage);
-          else await exitFullscreenEl();
-          setTimeout(layoutMonitor, 200);
-        });
-
-        document.getElementById('btnMonTalk').addEventListener('click', async function () {
-          if (!monConn || !monConn.open) { setStatus('monDot', 'monMsg', 'err', 'Connect first.'); return; }
-          if (talkStream) {
-            talkStream.getTracks().forEach(t => t.stop());
-            talkStream = null;
-            this.classList.remove('on');
-            this.textContent = '🎤 Talk';
-            return;
-          }
-          try {
-            talkStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            monPeer.call(monConn.peer, talkStream);
-            this.classList.add('on');
-            this.textContent = '🛑 Stop';
-          } catch (_) {
-            setStatus('monDot', 'monMsg', 'err', 'Mic unavailable.');
-          }
-        });
-
-        document.getElementById('btnMonRec').addEventListener('click', function () {
-          if (!monStream) { setStatus('monDot', 'monMsg', 'err', 'No live video to record.'); return; }
-          if (rec && rec.state === 'recording') {
-            rec.stop();
-            this.classList.remove('on');
-            this.textContent = '⏺ Record';
-            return;
-          }
-          chunks = [];
-          rec = createRecorder(monStream, false);
-          rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-          rec.onstop = () => {
-            const blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
-            saveClipToList(blob, 'Manual Clip');
-          };
-          rec.start();
-          this.classList.add('on');
-          this.textContent = '⏹ Stop';
-        });
-
-        window.addEventListener('resize', layoutMonitor);
-        window.addEventListener('orientationchange', () => setTimeout(layoutMonitor, 250));
-        document.addEventListener('fullscreenchange', () => setTimeout(layoutMonitor, 200));
-        layoutMonitor();
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bindEvents);
-      } else {
+        detectEnvironment();
+        loadSavedState();
         bindEvents();
-      }
+        initBatteryMonitor();
+
+        el.credUsername.value = state.username;
+        el.credPassword.value = state.password;
+
+        updateClocks();
+        state.clockTimer = setInterval(updateClocks, 1000);
+
+        await updateDerivedCredentials();
+        state.lastCredKey = state.username + '::' + state.password;
+
+        // Default to Monitor Mode if none saved, without auto-fullscreen on initial load
+        const initialMode = state.mode === 'camera' ? 'camera' : 'monitor';
+        await setMode(initialMode, { skipFullscreen: true, skipConnect: !state.channelId });
+        logEvent('CamGuard initialized (' + initialMode + ' mode)', 'ok');
+      });
     })();
   </script>
 </body>
