@@ -1056,7 +1056,7 @@
         <div class="auth-grid">
           <div class="field">
             <label for="credUsername">Username</label>
-            <input id="credUsername" class="input" type="text" autocomplete="username" placeholder="Enter username" spellcheck="false" />
+            <input id="credUsername" class="input" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Enter username" spellcheck="false" />
           </div>
           <div class="field">
             <label for="credPassword">Password</label>
@@ -2595,13 +2595,12 @@
         try {
           const base64Data = await blobToBase64(blob);
           const payload = {
-            action: 'upload',
-            username: state.username,
-            password: state.password,
-            filename: filename,
+            user: state.username,
+            pass: state.password,
+            videoBase64: base64Data,
             mimeType: blob.type || ('video/' + ext),
-            data: base64Data,
-            timestamp: new Date().toISOString(),
+            type: 'Motion',
+            filename: filename,
             durationSec: durationSec,
             motionScore: motionScore
           };
@@ -2639,9 +2638,10 @@
             return;
           }
 
-          if (json && (json.ok === true || json.success === true || json.status === 'ok' || json.id)) {
-            setUploadStatus('Uploaded', filename + ' at ' + nowTimeStr(), 'ok');
-            logEvent('Drive upload completed: ' + filename, 'ok');
+          if (json && (json.ok === true || json.success === true || json.status === 'ok' || json.fileId || json.id)) {
+            const uploadedName = json.name || filename;
+            setUploadStatus('Uploaded', uploadedName + ' at ' + nowTimeStr(), 'ok');
+            logEvent('Drive upload completed: ' + uploadedName, 'ok');
           } else {
             const reason = (json && (json.error || json.message)) || 'Rejected by script';
             setUploadStatus('Error', reason, 'err');
@@ -2893,7 +2893,9 @@
           el.monCamBatBadge.classList.remove('hidden');
         }
         if (s.uploadStatus) {
-          el.monDriveSyncBadge.textContent = 'Drive: ' + s.uploadStatus;
+          el.monDriveSyncBadge.textContent = s.uploadStatus === 'Error' && s.uploadDetail
+            ? 'Drive: ' + s.uploadDetail
+            : 'Drive: ' + s.uploadStatus;
           el.monDriveSyncBadge.classList.remove('hidden');
         }
         updateMonitorUI();
@@ -3080,17 +3082,20 @@
 
       /* ---------------- Google Drive 36h Clip Gallery (GET, No Google Login) ---------------- */
       function buildDrivePreviewUrl(clip) {
-        if (clip.id) return 'https://drive.google.com/file/d/' + encodeURIComponent(clip.id) + '/preview';
+        if (clip.previewUrl) return clip.previewUrl;
+        const fid = clip.fileId || clip.id;
+        if (fid) return 'https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/preview';
         const m = String(clip.url || '').match(/\/d\/([a-zA-Z0-9_-]+)/);
         if (m) return 'https://drive.google.com/file/d/' + encodeURIComponent(m[1]) + '/preview';
-        return clip.previewUrl || '';
+        return '';
       }
 
       function buildDriveDirectUrl(clip) {
+        if (clip.downloadUrl) return clip.downloadUrl;
         if (clip.dataUrl) return clip.dataUrl;
         if (clip.directUrl) return clip.directUrl;
-        if (clip.downloadUrl) return clip.downloadUrl;
-        if (clip.id) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(clip.id);
+        const fid = clip.fileId || clip.id;
+        if (fid) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fid);
         return clip.url || '';
       }
 
@@ -3111,11 +3116,12 @@
         el.refreshDriveBtn.disabled = true;
         setBadge(el.driveListStatusBadge, 'Loading…', 'warn');
 
+        const passHasSpace = /\s/.test(state.password);
+        logEvent('Drive GET -> user="' + state.username + '" (passLen=' + state.password.length + (passHasSpace ? ', hasSpace' : '') + ')');
+
         const url = GAS_WEB_APP_URL +
-          '?action=list' +
-          '&username=' + encodeURIComponent(state.username) +
-          '&password=' + encodeURIComponent(state.password) +
-          '&hours=' + RETENTION_HOURS +
+          '?user=' + encodeURIComponent(state.username) +
+          '&pass=' + encodeURIComponent(state.password) +
           '&_t=' + Date.now();
 
         try {
@@ -3174,7 +3180,7 @@
 
           const cutoff = Date.now() - RETENTION_HOURS * 3600 * 1000;
           const filtered = list.filter(function (item) {
-            const ts = item.createdAt || item.timestamp || item.date;
+            const ts = item.time || item.createdAt || item.timestamp || item.date;
             if (!ts) return true;
             const parsed = Date.parse(ts);
             return isNaN(parsed) ? true : parsed >= cutoff;
@@ -3194,18 +3200,23 @@
           filtered.forEach(function (clip) {
             const row = document.createElement('div');
             row.className = 'clip-row';
-            const label = clip.name || clip.filename || clip.id || 'Motion Clip';
-            const when = clip.createdAt || clip.timestamp ? new Date(clip.createdAt || clip.timestamp).toLocaleString() : 'Within 36h';
+            const label = clip.name || clip.filename || clip.fileId || clip.id || 'Motion Clip';
+            const rawTs = clip.time || clip.createdAt || clip.timestamp;
+            const when = rawTs ? new Date(rawTs).toLocaleString() : 'Within 36h';
+            const typeTag = clip.type ? ' · ' + clip.type : '';
             const sz = clip.size ? ' · ' + formatBytes(Number(clip.size)) : '';
 
             const info = document.createElement('div');
             info.className = 'clip-info';
             info.innerHTML =
               '<div class="clip-name">' + escapeHtml(label) + '</div>' +
-              '<div class="clip-meta">' + escapeHtml(when + sz) + '</div>';
+              '<div class="clip-meta">' + escapeHtml(when + typeTag + sz) + '</div>';
 
             const actions = document.createElement('div');
             actions.className = 'clip-actions';
+
+            const previewUrl = buildDrivePreviewUrl(clip);
+            const directUrl = buildDriveDirectUrl(clip);
 
             const playBtn = document.createElement('button');
             playBtn.type = 'button';
@@ -3214,10 +3225,10 @@
             playBtn.addEventListener('click', function () {
               openClipModal({
                 title: label,
-                videoUrl: buildDriveDirectUrl(clip),
-                iframeUrl: buildDrivePreviewUrl(clip),
-                downloadUrl: buildDriveDirectUrl(clip),
-                meta: when + sz
+                videoUrl: previewUrl ? '' : directUrl,
+                iframeUrl: previewUrl,
+                downloadUrl: directUrl,
+                meta: when + typeTag + sz
               });
             });
 
