@@ -1372,6 +1372,10 @@
         camLastMotionScore: 0,
         camWakeLock: null,
         camHasAudio: false,
+        camOutputStream: null,
+        camAudioCtx: null,
+        camAudioSource: null,
+        camAudioDest: null,
         ringDb: null,
         ringActive: false,
         ringRecorder: null,
@@ -2075,40 +2079,141 @@
         });
       }
 
-      function buildVideoConstraints() {
+      function buildVideoConstraints(forceExactFacing) {
+        const facingConstraint = forceExactFacing
+          ? { exact: state.camFacing }
+          : { ideal: state.camFacing };
         if (state.camPowerSave) {
           return {
-            facingMode: { ideal: state.camFacing },
+            facingMode: facingConstraint,
             width: { ideal: 640 },
             height: { ideal: 360 },
-            frameRate: { ideal: 10, max: 15 }
+            frameRate: { ideal: 15, max: 20 }
           };
         }
         return {
-          facingMode: { ideal: state.camFacing },
+          facingMode: facingConstraint,
           width: { ideal: 1280 },
           height: { ideal: 720 },
-          frameRate: { ideal: 24, max: 30 }
+          frameRate: { ideal: 30, max: 30 }
         };
       }
 
-      async function getCameraMedia() {
+      function buildMicConstraints() {
+        // Disable aggressive voice-call attenuation on Android so room audio stays loud & clear
+        return {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: true,
+          channelCount: 1
+        };
+      }
+
+      async function getCameraMedia(opts) {
+        opts = opts || {};
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
           throw new Error('Camera API unavailable (use HTTPS or localhost)');
         }
-        try {
-          return await navigator.mediaDevices.getUserMedia({
-            video: buildVideoConstraints(),
-            audio: { echoCancellation: true, noiseSuppression: true }
-          });
-        } catch (err) {
-          // Retry video-only if microphone unavailable or denied
-          logEvent('Audio+Video failed, trying video-only: ' + err.message, 'warn');
-          return await navigator.mediaDevices.getUserMedia({
-            video: buildVideoConstraints(),
-            audio: false
-          });
+        const videoOnly = Boolean(opts.videoOnly);
+        const tries = opts.exactFacing
+          ? [buildVideoConstraints(true), buildVideoConstraints(false)]
+          : [buildVideoConstraints(false)];
+
+        let lastErr = null;
+        for (let i = 0; i < tries.length; i++) {
+          const v = tries[i];
+          if (!videoOnly) {
+            try {
+              return await navigator.mediaDevices.getUserMedia({ video: v, audio: buildMicConstraints() });
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          try {
+            const s = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+            if (!videoOnly && lastErr) logEvent('Mic unavailable, video-only: ' + lastErr.message, 'warn');
+            return s;
+          } catch (err2) {
+            lastErr = err2;
+          }
         }
+        throw lastErr || new Error('Failed to open camera');
+      }
+
+      function destroyAudioBooster() {
+        try { if (state.camAudioSource) state.camAudioSource.disconnect(); } catch (_) {}
+        try { if (state.camAudioCtx) state.camAudioCtx.close().catch(function () {}); } catch (_) {}
+        state.camAudioSource = null;
+        state.camAudioDest = null;
+        state.camAudioCtx = null;
+        state.camOutputStream = null;
+      }
+
+      function buildBoostedOutputStream(rawStream) {
+        destroyAudioBooster();
+        const vTrack = rawStream.getVideoTracks()[0];
+        const aTrack = rawStream.getAudioTracks()[0];
+        if (!aTrack) {
+          state.camOutputStream = new MediaStream(vTrack ? [vTrack] : []);
+          return state.camOutputStream;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) throw new Error('No AudioContext');
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+          const src = ctx.createMediaStreamSource(new MediaStream([aTrack]));
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 110;
+          const gain = ctx.createGain();
+          gain.gain.value = 3.0; // clean +9.5dB boost for room sound
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 8;
+          comp.attack.value = 0.005;
+          comp.release.value = 0.15;
+          const dest = ctx.createMediaStreamDestination();
+          src.connect(hp);
+          hp.connect(gain);
+          gain.connect(comp);
+          comp.connect(dest);
+
+          state.camAudioCtx = ctx;
+          state.camAudioSource = src;
+          state.camAudioDest = dest;
+
+          const boostedTrack = dest.stream.getAudioTracks()[0];
+          const tracks = [];
+          if (vTrack) tracks.push(vTrack);
+          tracks.push(boostedTrack || aTrack);
+          state.camOutputStream = new MediaStream(tracks);
+          logEvent('Audio boost active (3× gain + limiter)', 'ok');
+          return state.camOutputStream;
+        } catch (err) {
+          logEvent('Audio boost skipped (using raw mic): ' + err.message, 'warn');
+          state.camOutputStream = rawStream;
+          return rawStream;
+        }
+      }
+
+      function tuneWebRtcVideoSender(call) {
+        try {
+          const pc = call && call.peerConnection;
+          if (!pc || typeof pc.getSenders !== 'function') return;
+          pc.getSenders().forEach(function (sender) {
+            if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
+              try {
+                const params = sender.getParameters();
+                if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+                params.encodings[0].maxBitrate = state.camPowerSave ? 500000 : 1800000;
+                params.encodings[0].maxFramerate = state.camPowerSave ? 15 : 30;
+                sender.setParameters(params).catch(function () {});
+              } catch (_) {}
+            }
+          });
+        } catch (_) {}
       }
 
       function checkTorchSupport(stream) {
@@ -2133,12 +2238,13 @@
             try {
               await vTrack.applyConstraints(
                 state.camPowerSave
-                  ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 10, max: 15 } }
-                  : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }
+                  ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } }
+                  : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
               );
             } catch (_) {}
           }
         }
+        state.camMediaCalls.forEach(function (call) { tuneWebRtcVideoSender(call); });
 
         if (state.camActive) {
           restartMotionLoop();
@@ -2178,48 +2284,84 @@
 
       async function flipCamera() {
         if (!state.camActive) return;
-        const nextFacing = state.camFacing === 'environment' ? 'user' : 'environment';
-        const oldStream = state.camStream;
+        const prevFacing = state.camFacing;
+        const nextFacing = prevFacing === 'environment' ? 'user' : 'environment';
         state.camFacing = nextFacing;
         state.camFlash = false;
 
-        try {
-          const newStream = await getCameraMedia();
-          const newVideoTrack = newStream.getVideoTracks()[0];
-          const newAudioTrack = newStream.getAudioTracks()[0] || null;
+        // Release old hardware video track FIRST (required on most Android phones!)
+        const oldStream = state.camStream;
+        const oldAudioTrack = oldStream ? oldStream.getAudioTracks()[0] : null;
+        if (oldStream) {
+          oldStream.getVideoTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+        }
+        await new Promise(function (r) { setTimeout(r, 180); });
 
-          // Replace tracks on all live peer calls smoothly
+        try {
+          const newVideoOnly = await getCameraMedia({ exactFacing: true, videoOnly: Boolean(oldAudioTrack) });
+          const newVideoTrack = newVideoOnly.getVideoTracks()[0];
+          if (!newVideoTrack) throw new Error('No video track returned');
+
+          // Compose fresh raw stream keeping existing live mic track (or new one if none existed)
+          const rawTracks = [newVideoTrack];
+          if (oldAudioTrack && oldAudioTrack.readyState === 'live') {
+            rawTracks.push(oldAudioTrack);
+          } else {
+            newVideoOnly.getAudioTracks().forEach(function (t) { rawTracks.push(t); });
+          }
+          const combinedRaw = new MediaStream(rawTracks);
+          state.camStream = combinedRaw;
+          state.camHasAudio = combinedRaw.getAudioTracks().length > 0;
+
+          // Keep boosted audio track on output stream; swap only video track
+          let outVideoTrack = newVideoTrack;
+          if (state.camOutputStream && state.camAudioDest) {
+            const boostedAudio = state.camAudioDest.stream.getAudioTracks()[0];
+            state.camOutputStream = new MediaStream(boostedAudio ? [newVideoTrack, boostedAudio] : [newVideoTrack]);
+          } else {
+            buildBoostedOutputStream(combinedRaw);
+          }
+
+          // Replace video track on all live PeerJS connections
           state.camMediaCalls.forEach(function (call) {
             try {
               const pc = call.peerConnection;
               if (!pc || typeof pc.getSenders !== 'function') return;
               pc.getSenders().forEach(function (sender) {
-                if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
-                  sender.replaceTrack(newVideoTrack).catch(function () {});
-                } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
-                  sender.replaceTrack(newAudioTrack).catch(function () {});
+                if (sender.track && sender.track.kind === 'video' && outVideoTrack) {
+                  sender.replaceTrack(outVideoTrack).then(function () {
+                    tuneWebRtcVideoSender(call);
+                  }).catch(function () {});
                 }
               });
             } catch (_) {}
           });
 
-          state.camStream = newStream;
-          state.camFlashSupported = checkTorchSupport(newStream);
-          el.camVideo.srcObject = newStream;
+          state.camFlashSupported = checkTorchSupport(combinedRaw);
+          el.camVideo.srcObject = combinedRaw;
           el.camVideo.play().catch(function () {});
-
-          if (oldStream) {
-            oldStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
-          }
-
           state.camPrevFrame = null;
           state.camWarmupUntil = Date.now() + MOTION_WARMUP_MS;
           if (state.ringActive) startRollingRecorder();
-          logEvent('Camera flipped to ' + nextFacing, 'ok');
+          logEvent('Camera flipped to ' + (nextFacing === 'user' ? 'FRONT' : 'BACK'), 'ok');
           broadcastCameraState();
         } catch (err) {
-          state.camFacing = nextFacing === 'environment' ? 'user' : 'environment';
-          logEvent('Flip failed: ' + err.message, 'err');
+          logEvent('Flip failed (' + err.message + '), restoring ' + prevFacing, 'err');
+          state.camFacing = prevFacing;
+          try {
+            const restore = await getCameraMedia({ exactFacing: false, videoOnly: Boolean(oldAudioTrack) });
+            const rTracks = [restore.getVideoTracks()[0]].filter(Boolean);
+            if (oldAudioTrack && oldAudioTrack.readyState === 'live') rTracks.push(oldAudioTrack);
+            state.camStream = new MediaStream(rTracks);
+            el.camVideo.srcObject = state.camStream;
+            el.camVideo.play().catch(function () {});
+            if (state.camOutputStream && state.camAudioDest) {
+              const bAud = state.camAudioDest.stream.getAudioTracks()[0];
+              state.camOutputStream = new MediaStream(bAud ? [rTracks[0], bAud] : [rTracks[0]]);
+            } else {
+              buildBoostedOutputStream(state.camStream);
+            }
+          } catch (_) {}
           broadcastCameraState();
         }
       }
@@ -2241,6 +2383,7 @@
           state.camStream = stream;
           state.camActive = true;
           state.camHasAudio = stream.getAudioTracks().length > 0;
+          buildBoostedOutputStream(stream);
           state.camFlash = false;
           state.camFlashSupported = checkTorchSupport(stream);
           el.camVideo.srcObject = stream;
@@ -2283,6 +2426,7 @@
           state.camStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
           state.camStream = null;
         }
+        destroyAudioBooster();
         el.camVideo.srcObject = null;
         if (el.camTalkAudio) el.camTalkAudio.srcObject = null;
 
@@ -2388,14 +2532,16 @@
               try { conn.send({ type: 'authOk' }); } catch (_) {}
               try { conn.send(buildCameraStatePacket()); } catch (_) {}
 
-              // Dial back with live camera stream
-              if (state.camStream && state.peer && !state.peer.destroyed) {
+              // Dial back with live camera stream (boosted audio + crisp video)
+              const liveOut = state.camOutputStream || state.camStream;
+              if (liveOut && state.peer && !state.peer.destroyed) {
                 try {
-                  const call = state.peer.call(peerId, state.camStream, {
+                  const call = state.peer.call(peerId, liveOut, {
                     metadata: { kind: 'video' }
                   });
                   if (call) {
                     state.camMediaCalls.set(peerId, call);
+                    setTimeout(function () { tuneWebRtcVideoSender(call); }, 800);
                     call.on('close', function () {
                       state.camMediaCalls.delete(peerId);
                     });
@@ -2531,7 +2677,7 @@
         const ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
         if (!ctx) return;
 
-        const intervalMs = state.camPowerSave ? 750 : 250;
+        const intervalMs = state.camPowerSave ? 900 : 420;
         state.camMotionInterval = setInterval(function () {
           if (!state.camActive || !el.camVideo || el.camVideo.readyState < 2) return;
           try {
@@ -2597,9 +2743,13 @@
       }
 
       function startCameraMotionRecording(score) {
-        if (!state.camStream) return;
+        const recStream = state.camOutputStream || state.camStream;
+        if (!recStream) return;
         try {
-          const built = createRecorderSafe(state.camStream);
+          const built = createRecorderSafe(recStream, {
+            videoBitsPerSecond: 1400000,
+            audioBitsPerSecond: 96000
+          });
           const rec = built.recorder;
           state.camRecorder = rec;
           state.camRecMime = built.mime;
@@ -2860,11 +3010,12 @@
       }
 
       function recordOneRingSegment() {
-        if (!state.camActive || !state.camStream || !state.ringActive) return;
+        const recStream = state.camOutputStream || state.camStream;
+        if (!state.camActive || !recStream || !state.ringActive) return;
         try {
-          const built = createRecorderSafe(state.camStream, {
-            videoBitsPerSecond: 450000,
-            audioBitsPerSecond: 48000
+          const built = createRecorderSafe(recStream, {
+            videoBitsPerSecond: 1200000,
+            audioBitsPerSecond: 96000
           });
           const rec = built.recorder;
           const segStart = Date.now();
@@ -3117,6 +3268,7 @@
               state.monReconnectAttempt = 0;
               el.monitorVideo.srcObject = stream;
               el.monitorVideo.muted = state.monMuted;
+              el.monitorVideo.volume = 1.0;
               el.monitorVideo.play().catch(function () {});
               layoutMonitor();
               updateMonitorUI();
@@ -3494,6 +3646,7 @@
           el.modalIframe.classList.add('hidden');
           el.modalVideo.classList.remove('hidden');
           el.modalVideo.muted = false;
+          el.modalVideo.volume = 1.0;
           el.modalVideo.src = url;
           el.modalVideo.playbackRate = state.modalPlaybackRate;
           el.modalVideo.play().catch(function () {});
