@@ -871,6 +871,43 @@
       opacity: 0;
     }
 
+    .black-overlay.unlock-open {
+      cursor: default;
+    }
+
+    .black-unlock-box {
+      width: min(90vw, 310px);
+      background: #0d1526;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      cursor: default;
+    }
+
+    .black-unlock-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+    }
+
+    .black-unlock-err {
+      font-size: 12px;
+      color: #fca5a5;
+      text-align: center;
+      min-height: 16px;
+    }
+
+    .black-unlock-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     /* Modal Player */
     .modal-backdrop {
       position: fixed;
@@ -1251,9 +1288,18 @@
     </main>
   </div>
 
-  <!-- Black Screen OLED Saver Overlay -->
+  <!-- Black Screen OLED Saver Overlay (Password-to-Wake Lock) -->
   <div id="blackOverlay" class="black-overlay hidden" role="dialog" aria-label="Black Screen Active">
-    <div id="blackHint" class="black-hint">Double-tap anywhere to restore screen</div>
+    <div id="blackHint" class="black-hint">Double-tap anywhere to unlock screen</div>
+    <div id="blackUnlockBox" class="black-unlock-box hidden" aria-label="Unlock Screen">
+      <div class="black-unlock-title">🔒 Enter Password to Unlock</div>
+      <input id="blackUnlockInput" class="input" type="password" autocomplete="current-password" placeholder="Password" />
+      <div id="blackUnlockErr" class="black-unlock-err" role="alert"></div>
+      <div class="black-unlock-actions">
+        <button type="button" id="blackCancelBtn" class="btn btn-sm">Cancel</button>
+        <button type="button" id="blackUnlockBtn" class="btn btn-sm btn-primary">Unlock</button>
+      </div>
+    </div>
   </div>
 
   <!-- Video Modal Player -->
@@ -1397,6 +1443,7 @@
         sirenInterval: null,
         blackLastTap: 0,
         blackHintTimer: null,
+        blackIdleTimer: null,
 
         // Monitor state
         monConnected: false,
@@ -1463,7 +1510,7 @@
           'tgDetails', 'tgStatusBadge', 'tgBotToken', 'tgChatId', 'tgSaveBtn', 'tgTestBtn',
           'sessionClipsContainer', 'clearSessionClipsBtn',
           'logBox', 'reconnectBtn', 'clearLogBtn',
-          'blackOverlay', 'blackHint',
+          'blackOverlay', 'blackHint', 'blackUnlockBox', 'blackUnlockInput', 'blackUnlockBtn', 'blackCancelBtn', 'blackUnlockErr',
           'playerModal', 'modalTitle', 'closeModalBtn', 'modalBody', 'modalVideo', 'modalIframe',
           'modalMeta', 'modalPrevBtn', 'modalNextBtn', 'modalSpeedBtn', 'modalDownloadLink',
           'toastWrap', 'motionCanvas'
@@ -1810,6 +1857,323 @@
         if (m.indexOf('mp4') !== -1) return 'mp4';
         if (m.indexOf('webm') !== -1) return 'webm';
         return 'webm';
+      }
+
+      /* ---------------- Pure-JS WebM Seek Index Patcher (Duration + Cues + SeekHead) ---------------- */
+      function ebmlConcat(list) {
+        let total = 0;
+        for (let i = 0; i < list.length; i++) total += list[i].length;
+        const out = new Uint8Array(total);
+        let pos = 0;
+        for (let i = 0; i < list.length; i++) {
+          out.set(list[i], pos);
+          pos += list[i].length;
+        }
+        return out;
+      }
+
+      function ebmlReadVint(buf, offset, isId) {
+        if (offset >= buf.length) return null;
+        const first = buf[offset];
+        let len = 1;
+        let mask = 0x80;
+        while (len <= 8 && (first & mask) === 0) {
+          mask >>= 1;
+          len++;
+        }
+        if (len > 8 || offset + len > buf.length) return null;
+        let val = isId ? first : (first & (mask - 1));
+        let allOnes = !isId && (first & (mask - 1)) === (mask - 1);
+        for (let i = 1; i < len; i++) {
+          const b = buf[offset + i];
+          val = val * 256 + b;
+          if (!isId && b !== 0xff) allOnes = false;
+        }
+        return { value: val, length: len, unknown: allOnes };
+      }
+
+      function ebmlReadUint(buf, offset, len) {
+        let val = 0;
+        for (let i = 0; i < len; i++) val = val * 256 + buf[offset + i];
+        return val;
+      }
+
+      function ebmlEncodeUint(val) {
+        const v = Math.max(0, Math.floor(val));
+        const bytes = [];
+        let x = v;
+        do {
+          bytes.unshift(x % 256);
+          x = Math.floor(x / 256);
+        } while (x > 0);
+        return new Uint8Array(bytes);
+      }
+
+      function ebmlEncodeUintFixed8(val) {
+        const out = new Uint8Array(8);
+        let x = Math.max(0, Math.floor(val));
+        for (let i = 7; i >= 0; i--) {
+          out[i] = x % 256;
+          x = Math.floor(x / 256);
+        }
+        return out;
+      }
+
+      function ebmlEncodeVintSize(len) {
+        for (let width = 1; width <= 8; width++) {
+          const max = Math.pow(2, 7 * width) - 2; // reserve all-1s for unknown size
+          if (len <= max) {
+            const out = new Uint8Array(width);
+            let x = Math.floor(len);
+            for (let i = width - 1; i >= 0; i--) {
+              out[i] = x % 256;
+              x = Math.floor(x / 256);
+            }
+            out[0] |= (1 << (8 - width));
+            return out;
+          }
+        }
+        return ebmlEncodeVintSizeFixed8(len);
+      }
+
+      function ebmlEncodeVintSizeFixed8(len) {
+        const out = new Uint8Array(8);
+        let x = Math.max(0, Math.floor(len));
+        for (let i = 7; i >= 1; i--) {
+          out[i] = x % 256;
+          x = Math.floor(x / 256);
+        }
+        out[0] = 0x01;
+        return out;
+      }
+
+      function ebmlElem(idArr, body) {
+        const id = idArr instanceof Uint8Array ? idArr : new Uint8Array(idArr);
+        return ebmlConcat([id, ebmlEncodeVintSize(body.length), body]);
+      }
+
+      function ebmlEncodeFloat64(num) {
+        const out = new Uint8Array(8);
+        new DataView(out.buffer).setFloat64(0, num, false);
+        return out;
+      }
+
+      function ebmlBuildSeekHead(entries) {
+        const seeks = entries.map(function (e) {
+          return ebmlElem([0x4d, 0xbb], ebmlConcat([
+            ebmlElem([0x53, 0xab], new Uint8Array(e.id)),
+            ebmlElem([0x53, 0xac], ebmlEncodeUintFixed8(e.pos))
+          ]));
+        });
+        return ebmlElem([0x11, 0x4d, 0x9b, 0x74], ebmlConcat(seeks));
+      }
+
+      async function fixWebmSeekable(blob, fallbackDurationMs) {
+        try {
+          if (!blob || !blob.size) return blob;
+          const rawMime = String(blob.type || 'video/webm');
+          if (rawMime.toLowerCase().indexOf('mp4') !== -1) return blob;
+          const cleanMime = rawMime.split(';')[0].trim() || 'video/webm';
+
+          const buf = new Uint8Array(await blob.arrayBuffer());
+          let pos = 0;
+
+          // 1. Read EBML Header (0x1A45DFA3)
+          const hdrId = ebmlReadVint(buf, pos, true);
+          if (!hdrId || hdrId.value !== 0x1a45dfa3) return blob;
+          const hdrSz = ebmlReadVint(buf, pos + hdrId.length, false);
+          if (!hdrSz || hdrSz.unknown) return blob;
+          const hdrEnd = pos + hdrId.length + hdrSz.length + hdrSz.value;
+          const ebmlHeader = buf.subarray(pos, hdrEnd);
+          pos = hdrEnd;
+
+          // 2. Read Segment Header (0x18538067)
+          const segId = ebmlReadVint(buf, pos, true);
+          if (!segId || segId.value !== 0x18538067) return blob;
+          const segSz = ebmlReadVint(buf, pos + segId.length, false);
+          if (!segSz) return blob;
+          const segStart = pos + segId.length + segSz.length;
+          const segEnd = segSz.unknown ? buf.length : Math.min(buf.length, segStart + segSz.value);
+
+          // 3. Parse top-level children inside Segment
+          let infoChildren = [];
+          let timecodeScale = 1000000;
+          let tracksElem = null;
+          let videoTrackNum = 1;
+          const otherElems = [];
+          const clusters = []; // { timecode, elem }
+          let maxClusterTc = 0;
+
+          let p = segStart;
+          while (p < segEnd) {
+            const cId = ebmlReadVint(buf, p, true);
+            if (!cId) break;
+            const cSz = ebmlReadVint(buf, p + cId.length, false);
+            if (!cSz) break;
+            const dataStart = p + cId.length + cSz.length;
+            let dataEnd;
+
+            if (cSz.unknown) {
+              // Unknown-size Cluster ends at next top-level Cluster (0x1F43B675) or Cues (0x1C53BB6B) or end
+              dataEnd = segEnd;
+              let scan = dataStart;
+              while (scan + 4 <= segEnd) {
+                const b0 = buf[scan], b1 = buf[scan + 1], b2 = buf[scan + 2], b3 = buf[scan + 3];
+                if ((b0 === 0x1f && b1 === 0x43 && b2 === 0xb6 && b3 === 0x75) ||
+                    (b0 === 0x1c && b1 === 0x53 && b2 === 0xbb && b3 === 0x6b)) {
+                  dataEnd = scan;
+                  break;
+                }
+                scan++;
+              }
+            } else {
+              dataEnd = Math.min(segEnd, dataStart + cSz.value);
+            }
+
+            const rawElem = buf.subarray(p, dataEnd);
+            const payload = buf.subarray(dataStart, dataEnd);
+
+            if (cId.value === 0x114d9b74 || cId.value === 0x1c53bb6b) {
+              // Skip old SeekHead and old Cues — rebuilt fresh below
+            } else if (cId.value === 0x1549a966) {
+              // Parse Info children; strip existing Duration (0x4489)
+              let ip = dataStart;
+              while (ip < dataEnd) {
+                const iId = ebmlReadVint(buf, ip, true);
+                if (!iId) break;
+                const iSz = ebmlReadVint(buf, ip + iId.length, false);
+                if (!iSz || iSz.unknown) break;
+                const iEnd = Math.min(dataEnd, ip + iId.length + iSz.length + iSz.value);
+                if (iId.value === 0x2ad7b1) {
+                  timecodeScale = ebmlReadUint(buf, ip + iId.length + iSz.length, iSz.value) || 1000000;
+                }
+                if (iId.value !== 0x4489) {
+                  infoChildren.push(buf.subarray(ip, iEnd));
+                }
+                ip = iEnd;
+              }
+            } else if (cId.value === 0x1654ae6b) {
+              tracksElem = rawElem;
+              // Detect first video track number (TrackType === 1)
+              let tp = dataStart;
+              while (tp < dataEnd) {
+                const tId = ebmlReadVint(buf, tp, true);
+                if (!tId) break;
+                const tSz = ebmlReadVint(buf, tp + tId.length, false);
+                if (!tSz || tSz.unknown) break;
+                const tStart = tp + tId.length + tSz.length;
+                const tEnd = Math.min(dataEnd, tStart + tSz.value);
+                if (tId.value === 0xae) {
+                  let ep = tStart, tNum = 0, tType = 0;
+                  while (ep < tEnd) {
+                    const eId = ebmlReadVint(buf, ep, true);
+                    if (!eId) break;
+                    const eSz = ebmlReadVint(buf, ep + eId.length, false);
+                    if (!eSz || eSz.unknown) break;
+                    const eStart = ep + eId.length + eSz.length;
+                    const eEnd = Math.min(tEnd, eStart + eSz.value);
+                    if (eId.value === 0xd7) tNum = ebmlReadUint(buf, eStart, eSz.value);
+                    if (eId.value === 0x83) tType = ebmlReadUint(buf, eStart, eSz.value);
+                    ep = eEnd;
+                  }
+                  if (tType === 1 && tNum > 0) { videoTrackNum = tNum; break; }
+                }
+                tp = tEnd;
+              }
+            } else if (cId.value === 0x1f43b675) {
+              // Read Cluster Timecode (0xE7)
+              let tc = maxClusterTc;
+              const tcId = ebmlReadVint(buf, dataStart, true);
+              if (tcId && tcId.value === 0xe7) {
+                const tcSz = ebmlReadVint(buf, dataStart + tcId.length, false);
+                if (tcSz && !tcSz.unknown) {
+                  tc = ebmlReadUint(buf, dataStart + tcId.length + tcSz.length, tcSz.value);
+                }
+              }
+              if (tc > maxClusterTc) maxClusterTc = tc;
+              // Always rewrite Cluster with finite known size for max player compatibility
+              const finiteCluster = cSz.unknown
+                ? ebmlElem([0x1f, 0x43, 0xb6, 0x75], payload)
+                : rawElem;
+              clusters.push({ timecode: tc, elem: finiteCluster });
+            } else {
+              otherElems.push(rawElem);
+            }
+
+            if (dataEnd <= p) break;
+            p = dataEnd;
+          }
+
+          if (!clusters.length) return blob;
+
+          // 4. Rebuild Info with exact IEEE-754 float64 Duration
+          const scaleMs = timecodeScale / 1000000;
+          const fbScaled = (fallbackDurationMs && fallbackDurationMs > 0) ? (fallbackDurationMs / scaleMs) : 0;
+          const finalDuration = Math.max(fbScaled, maxClusterTc + (250 / scaleMs));
+          const infoBody = ebmlConcat(infoChildren.concat([
+            ebmlElem([0x44, 0x89], ebmlEncodeFloat64(finalDuration))
+          ]));
+          const infoElem = ebmlElem([0x15, 0x49, 0xa9, 0x66], infoBody);
+
+          // 5. Build fixed-size placeholder SeekHead
+          const placeholderEntries = [
+            { id: [0x15, 0x49, 0xa9, 0x66], pos: 0 },
+            { id: [0x16, 0x54, 0xae, 0x6b], pos: 0 },
+            { id: [0x1c, 0x53, 0xbb, 0x6b], pos: 0 }
+          ];
+          const seekHeadPlaceholder = ebmlBuildSeekHead(placeholderEntries);
+
+          // 6. Compute exact offsets relative to Segment payload start
+          let cursor = seekHeadPlaceholder.length;
+          const infoPos = cursor;
+          cursor += infoElem.length;
+          const tracksPos = tracksElem ? cursor : 0;
+          if (tracksElem) cursor += tracksElem.length;
+          for (let i = 0; i < otherElems.length; i++) cursor += otherElems[i].length;
+
+          const cuePoints = [];
+          for (let i = 0; i < clusters.length; i++) {
+            const cPos = cursor;
+            const c = clusters[i];
+            cuePoints.push(ebmlElem([0xbb], ebmlConcat([
+              ebmlElem([0xb3], ebmlEncodeUint(c.timecode)),
+              ebmlElem([0xb7], ebmlConcat([
+                ebmlElem([0xf7], ebmlEncodeUint(videoTrackNum)),
+                ebmlElem([0xf1], ebmlEncodeUint(cPos))
+              ]))
+            ])));
+            cursor += c.elem.length;
+          }
+
+          const cuesElem = ebmlElem([0x1c, 0x53, 0xbb, 0x6b], ebmlConcat(cuePoints));
+          const cuesPos = cursor;
+          cursor += cuesElem.length;
+
+          // 7. Build final SeekHead with exact offsets (guaranteed identical byte length!)
+          const finalSeekHead = ebmlBuildSeekHead([
+            { id: [0x15, 0x49, 0xa9, 0x66], pos: infoPos },
+            { id: [0x16, 0x54, 0xae, 0x6b], pos: tracksPos },
+            { id: [0x1c, 0x53, 0xbb, 0x6b], pos: cuesPos }
+          ]);
+
+          const segHeader = ebmlConcat([
+            new Uint8Array([0x18, 0x53, 0x80, 0x67]),
+            ebmlEncodeVintSizeFixed8(cursor)
+          ]);
+
+          const parts = [ebmlHeader, segHeader, finalSeekHead, infoElem];
+          if (tracksElem) parts.push(tracksElem);
+          for (let i = 0; i < otherElems.length; i++) parts.push(otherElems[i]);
+          for (let i = 0; i < clusters.length; i++) parts.push(clusters[i].elem);
+          parts.push(cuesElem);
+
+          return new Blob(parts, { type: cleanMime });
+        } catch (err) {
+          if (typeof logEvent === 'function') {
+            logEvent('WebM seek patch skipped: ' + (err.message || 'error'), 'warn');
+          }
+          return blob;
+        }
       }
 
       /* ---------------- Fullscreen Helpers ---------------- */
@@ -2629,9 +2993,28 @@
         }
       }
 
-      /* ---------------- Black Screen (Double-Tap to Restore) ---------------- */
+      /* ---------------- Black Screen (Double-Tap + Password-to-Wake Lock) ---------------- */
+      function hideBlackUnlockBox() {
+        if (state.blackIdleTimer) {
+          clearTimeout(state.blackIdleTimer);
+          state.blackIdleTimer = null;
+        }
+        if (el.blackUnlockBox) el.blackUnlockBox.classList.add('hidden');
+        if (el.blackUnlockInput) el.blackUnlockInput.value = '';
+        if (el.blackUnlockErr) el.blackUnlockErr.textContent = '';
+        if (el.blackOverlay) el.blackOverlay.classList.remove('unlock-open');
+      }
+
+      function scheduleBlackUnlockHide() {
+        if (state.blackIdleTimer) clearTimeout(state.blackIdleTimer);
+        state.blackIdleTimer = setTimeout(function () {
+          hideBlackUnlockBox();
+        }, 15000);
+      }
+
       function setBlackScreen(enabled) {
         state.camBlack = Boolean(enabled);
+        hideBlackUnlockBox();
         if (state.camBlack) {
           el.blackOverlay.classList.remove('hidden');
           el.blackHint.classList.remove('faded');
@@ -2647,12 +3030,41 @@
         if (el.camBlackBtn) el.camBlackBtn.classList.toggle('active', state.camBlack);
       }
 
+      function requestBlackUnlock() {
+        if (!state.password) {
+          setBlackScreen(false);
+          toast('Screen restored', 'ok');
+          return;
+        }
+        el.blackHint.classList.add('faded');
+        el.blackOverlay.classList.add('unlock-open');
+        el.blackUnlockErr.textContent = '';
+        el.blackUnlockInput.value = '';
+        el.blackUnlockBox.classList.remove('hidden');
+        setTimeout(function () {
+          try { el.blackUnlockInput.focus(); } catch (_) {}
+        }, 60);
+        scheduleBlackUnlockHide();
+      }
+
+      function attemptBlackUnlock() {
+        const entered = el.blackUnlockInput ? el.blackUnlockInput.value : '';
+        if (entered === state.password) {
+          setBlackScreen(false);
+          toast('Screen unlocked', 'ok');
+        } else {
+          el.blackUnlockErr.textContent = 'Incorrect password';
+          el.blackUnlockInput.value = '';
+          try { el.blackUnlockInput.focus(); } catch (_) {}
+          scheduleBlackUnlockHide();
+        }
+      }
+
       function handleBlackOverlayTap() {
         const now = Date.now();
         if (now - state.blackLastTap < 380) {
           state.blackLastTap = 0;
-          setBlackScreen(false);
-          toast('Screen restored', 'ok');
+          requestBlackUnlock();
         } else {
           state.blackLastTap = now;
         }
@@ -2761,12 +3173,14 @@
             if (ev && ev.data && ev.data.size > 0) state.camRecChunks.push(ev.data);
           };
 
-          rec.onstop = function () {
+          rec.onstop = async function () {
             clearTimeout(state.camRecStopTimer);
             clearInterval(state.camRecTickTimer);
             el.camRecBadge.classList.add('hidden');
             state.camCooldownUntil = Date.now() + MOTION_COOLDOWN_MS;
-            const durationSec = Math.max(1, Math.round((Date.now() - state.camRecStartMs) / 1000));
+            const elapsedMs = Math.max(1000, Date.now() - state.camRecStartMs);
+            const durationSec = Math.max(1, Math.round(elapsedMs / 1000));
+            const startMs = state.camRecStartMs;
             const chunks = state.camRecChunks.slice();
             state.camRecChunks = [];
             state.camRecorder = null;
@@ -2774,11 +3188,12 @@
 
             if (!chunks.length) return;
             const blobType = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
-            const blob = new Blob(chunks, { type: blobType });
-            if (blob.size > 0) {
+            const rawBlob = new Blob(chunks, { type: blobType });
+            if (rawBlob.size > 0) {
+              const blob = await fixWebmSeekable(rawBlob, elapsedMs);
               const finalScore = score || state.camLastMotionScore;
-              saveRingSegment(blob, state.camRecStartMs, durationSec, 'motion', finalScore);
-              logEvent('Motion clip saved locally (' + durationSec + 's, ' + formatBytes(blob.size) + ')', 'ok');
+              saveRingSegment(blob, startMs, durationSec, 'motion', finalScore);
+              logEvent('Motion clip saved (seekable, ' + durationSec + 's, ' + formatBytes(blob.size) + ')', 'ok');
               if (state.tgBotToken && state.tgChatId) {
                 sendTelegramMotionAlert(blob, durationSec, finalScore);
               }
@@ -3027,13 +3442,17 @@
             if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
 
-          rec.onstop = function () {
+          rec.onstop = async function () {
             clearTimeout(state.ringRotateTimer);
-            const durSec = Math.max(1, Math.round((Date.now() - segStart) / 1000));
+            const elapsedMs = Math.max(1000, Date.now() - segStart);
+            const durSec = Math.max(1, Math.round(elapsedMs / 1000));
             const blobType = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
             if (chunks.length) {
-              const blob = new Blob(chunks, { type: blobType });
-              if (blob.size > 0) saveRingSegment(blob, segStart, durSec);
+              const rawBlob = new Blob(chunks, { type: blobType });
+              if (rawBlob.size > 0) {
+                const seekableBlob = await fixWebmSeekable(rawBlob, elapsedMs);
+                saveRingSegment(seekableBlob, segStart, durSec);
+              }
             }
             if (state.camActive && state.ringActive) {
               setTimeout(recordOneRingSegment, 120);
@@ -3092,7 +3511,10 @@
           fd.append('chat_id', chatId);
           fd.append(fieldName, blob, filename);
           fd.append('caption', caption);
-          if (fieldName === 'video') fd.append('supports_streaming', 'true');
+          if (fieldName === 'video') {
+            fd.append('supports_streaming', 'true');
+            fd.append('duration', String(Math.max(1, Math.round(durationSec || 1))));
+          }
           return fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/' + endpoint, {
             method: 'POST',
             body: fd
@@ -3499,35 +3921,37 @@
             if (ev && ev.data && ev.data.size > 0) state.monRecChunks.push(ev.data);
           };
 
-          rec.onstop = function () {
+          rec.onstop = async function () {
             clearInterval(state.monRecTickTimer);
             state.monRecActive = false;
             el.monRecBadge.classList.add('hidden');
             el.monRecordBtn.classList.remove('active-danger');
 
-            const durationSec = Math.max(1, Math.round((Date.now() - state.monRecStartMs) / 1000));
+            const elapsedMs = Math.max(1000, Date.now() - state.monRecStartMs);
+            const durationSec = Math.max(1, Math.round(elapsedMs / 1000));
             const chunks = state.monRecChunks.slice();
             state.monRecChunks = [];
             state.monRecorder = null;
 
             if (chunks.length) {
               const type = (chunks[0] && chunks[0].type) || built.mime || 'video/webm';
-              const blob = new Blob(chunks, { type: type });
-              const ext = mimeToExt(type);
+              const rawBlob = new Blob(chunks, { type: type });
+              const blob = await fixWebmSeekable(rawBlob, elapsedMs);
+              const ext = mimeToExt(blob.type || type);
               const stamp = new Date().toISOString().replace(/[:.]/g, '-');
               const clip = {
                 id: 'ses-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
                 name: 'CamGuard_' + stamp + '.' + ext,
                 url: URL.createObjectURL(blob),
-                mimeType: type,
+                mimeType: blob.type || type,
                 size: blob.size,
                 durationSec: durationSec,
                 createdAt: new Date().toLocaleTimeString()
               };
               state.sessionClips.unshift(clip);
               renderSessionClips();
-              toast('Saved to Session Clips', 'ok');
-              logEvent('Manual clip saved: ' + clip.name + ' (' + formatBytes(clip.size) + ')', 'ok');
+              toast('Saved to Session Clips (seekable)', 'ok');
+              logEvent('Manual clip saved (seekable): ' + clip.name + ' (' + formatBytes(clip.size) + ')', 'ok');
             }
           };
 
@@ -3894,14 +4318,30 @@
           applyCameraPowerSave(!state.camPowerSave, false);
         });
 
-        // Black screen double-tap restore (touch + mouse)
+        // Black screen double-tap unlock (password-protected)
         el.blackOverlay.addEventListener('touchend', function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest('#blackUnlockBox')) return;
           ev.preventDefault();
           handleBlackOverlayTap();
         });
-        el.blackOverlay.addEventListener('dblclick', function () {
-          setBlackScreen(false);
-          toast('Screen restored', 'ok');
+        el.blackOverlay.addEventListener('dblclick', function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest('#blackUnlockBox')) return;
+          requestBlackUnlock();
+        });
+        el.blackUnlockBtn.addEventListener('click', function () {
+          attemptBlackUnlock();
+        });
+        el.blackCancelBtn.addEventListener('click', function () {
+          hideBlackUnlockBox();
+        });
+        el.blackUnlockInput.addEventListener('input', scheduleBlackUnlockHide);
+        el.blackUnlockInput.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            attemptBlackUnlock();
+          } else if (ev.key === 'Escape') {
+            hideBlackUnlockBox();
+          }
         });
 
         // Monitor Mode — 9 controls
